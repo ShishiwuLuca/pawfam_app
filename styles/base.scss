@@ -1,0 +1,178 @@
+/**
+ * PawFam 全局基础样式 / 工具类
+ * 在 App.vue 中引入（非 scoped）
+ */
+
+@import './tokens.scss';
+
+page {
+	background-color: $paw-bg;
+	color: $paw-text;
+	font-size: $paw-font-lg;
+	box-sizing: border-box;
+}
+
+view,
+text,
+input,
+textarea,
+button {
+	box-sizing: border-box;
+}
+
+/* iOS 滚轮内部也是 view/text。只把选择器改回 content-box，其它页面仍用上面的 border-box。 */
+picker,
+picker view,
+picker text,
+.uni-picker-container view,
+.uni-picker-container text {
+	box-sizing: content-box;
+}
+
+.uni-picker-container .uni-picker-custom {
+	background-color: #fff;
+}
+
+/* ----- Layout ----- */
+.paw-page {
+	min-height: 100vh;
+	background: $paw-bg;
+	box-sizing: border-box;
+}
+
+.paw-page--white {
+	background: $paw-bg-page;
+}
+
+.paw-page--pad {
+	padding: $page-padding-y $page-padding-x;
+}
+
+.paw-page--tabbar {
+	padding-bottom: calc(#{$paw-tabbar-clearance} + constant(safe-area-inset-bottom));
+	padding-bottom: calc(#{$paw-tabbar-clearance} + env(safe-area-inset-bottom));
+}
+
+/* ----- Typography ----- */
+.paw-title {
+	font-size: $paw-font-xl;
+	font-weight: $paw-weight-semibold;
+	color: $paw-text;
+	line-height: 40rpx;
+}
+
+.paw-title--lg {
+	font-size: $paw-font-4xl;
+	font-weight: $paw-weight-bold;
+	line-height: 1.3;
+}
+
+.paw-title--hero {
+	font-size: $paw-font-hero;
+	font-weight: $paw-weight-bold;
+	color: $paw-text;
+	line-height: 1.2;
+}
+
+.paw-sub {
+	font-size: $paw-font-base;
+	color: $paw-muted;
+	line-height: 1.4;
+}
+
+.paw-muted {
+	color: $paw-muted;
+}
+
+.paw-brand {
+	color: $paw-brand;
+}
+
+/* ----- Button ----- */
+.paw-btn {
+	height: $paw-btn-height;
+	line-height: $paw-btn-height;
+	text-align: center;
+	font-size: $paw-font-3xl;
+	font-weight: $paw-weight-semibold;
+	color: $paw-white;
+	border-radius: $paw-radius-lg;
+	background: $paw-gradient-brand;
+	box-shadow: $paw-shadow-btn;
+	margin: $paw-space-5 0;
+}
+
+.paw-btn--ghost,
+.paw-btn2 {
+	background: transparent;
+	color: $paw-muted;
+	box-shadow: none;
+	border: 2rpx solid $paw-border-brand;
+}
+
+.paw-btn--block {
+	width: 100%;
+}
+
+.paw-btn--sm {
+	height: $paw-action-height;
+	line-height: $paw-action-height;
+	font-size: $paw-font-base;
+	padding: 0 $paw-space-4;
+	border-radius: $paw-radius-sm;
+	box-shadow: none;
+}
+
+/* ----- Chip ----- */
+.paw-chip {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0 $paw-space-5;
+	height: 80rpx;
+	border-radius: $paw-radius-pill;
+	font-size: $paw-font-lg;
+	color: $paw-text;
+	background: rgba(30, 179, 255, 0.1);
+	border: 2rpx solid transparent;
+	box-sizing: border-box;
+}
+
+.paw-chip--active {
+	border-color: $paw-brand;
+	background: $paw-gradient-brand;
+	color: $paw-white;
+	font-weight: $paw-weight-semibold;
+}
+
+/* ----- Tag ----- */
+.paw-tag {
+	display: inline-flex;
+	align-items: center;
+	background: rgba(30, 179, 255, 0.12);
+	line-height: 60rpx;
+	padding: 0 $paw-space-5;
+	border-radius: $paw-radius-pill;
+	font-size: $paw-font-base;
+	color: $paw-text;
+}
+
+/* ----- Sheet helpers ----- */
+.paw-sheet-handle {
+	width: 72rpx;
+	height: 8rpx;
+	border-radius: $paw-radius-pill;
+	background: #E5E7EB;
+	margin: 0 auto $paw-space-3;
+}
+
+/* ----- CSS Variables（非 scss 场景可用） ----- */
+page {
+	--paw-brand: #{$paw-brand};
+	--paw-brand-dark: #{$paw-brand-dark};
+	--paw-text: #{$paw-text};
+	--paw-muted: #{$paw-muted};
+	--paw-bg: #{$paw-bg};
+	--paw-radius-lg: #{$paw-radius-lg};
+	--paw-input-height: #{$paw-input-height};
+}

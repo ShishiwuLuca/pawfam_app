@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+	<title>Payout onboarding</title>
+	<style>
+		html, body {
+			margin: 0;
+			padding: 0;
+			min-height: 100%;
+			background: #f5f7fa;
+			font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+		}
+		#status {
+			padding: 24px 20px;
+			color: #5a6a7a;
+			font-size: 14px;
+			line-height: 1.5;
+			word-break: break-word;
+		}
+		#status.error { color: #c0392b; }
+		#container {
+			min-height: 70vh;
+			padding: 8px 0 24px;
+		}
+		.done {
+			margin: 40px 20px;
+			padding: 20px;
+			background: #fff;
+			border-radius: 12px;
+			box-shadow: 0 4px 16px rgba(0,0,0,.06);
+			text-align: center;
+		}
+		.done button {
+			margin-top: 16px;
+			border: 0;
+			background: #1EB3FF;
+			color: #fff;
+			font-size: 15px;
+			font-weight: 600;
+			padding: 12px 28px;
+			border-radius: 999px;
+		}
+	</style>
+</head>
+<body>
+	<div id="status">Loading Stripe Connect…</div>
+	<div id="container"></div>
+
+	<script>
+		/**
+		 * 对齐 @stripe/connect-js 的 loadConnectAndInitialize：
+		 * CDN 的 StripeConnect.init 本身不提供可用的 create()+setConnector，
+		 * 直接挂自定义元素会白屏。
+		 * 注意：Stripe 官方声明 Embedded 组件不支持 App 内 WebView。
+		 */
+		(function () {
+			var CONNECT_JS = 'https://connect-js.stripe.com/v1.0/connect.js'
+			var NAME_MAP = {
+				'account-onboarding': 'stripe-connect-account-onboarding'
+			}
+			var statusEl = document.getElementById('status')
+			var container = document.getElementById('container')
+
+			function qs(name) {
+				try {
+					return new URL(window.location.href).searchParams.get(name) || ''
+				} catch (e) {
+					var m = String(window.location.search || '').match(new RegExp('[?&]' + name + '=([^&]*)'))
+					return m ? decodeURIComponent(m[1]) : ''
+				}
+			}
+
+			var apiBase = (qs('apiBase') || '').replace(/\/$/, '')
+			var token = qs('token') || ''
+			var publishableKey = qs('pk') || ''
+			var lang = qs('lang') || '1'
+			var initialSecret = qs('cs') || ''
+
+			function setStatus(text, isError) {
+				statusEl.textContent = text || ''
+				statusEl.className = isError ? 'error' : ''
+				statusEl.style.display = text ? 'block' : 'none'
+			}
+
+			function notifyApp(payload) {
+				try {
+					if (window.uni && typeof uni.postMessage === 'function') {
+						uni.postMessage({ data: payload })
+						return
+					}
+				} catch (e) {}
+				try {
+					if (window.uni && uni.webView && typeof uni.webView.postMessage === 'function') {
+						uni.webView.postMessage({ data: payload })
+					}
+				} catch (e2) {}
+			}
+
+			function exitToApp() {
+				notifyApp({ type: 'stripeOnboardExit' })
+				setTimeout(function () {
+					try {
+						if (window.uni && uni.webView && uni.webView.navigateBack) {
+							uni.webView.navigateBack()
+						}
+					} catch (e) {}
+				}, 50)
+			}
+
+			function fetchClientSecret() {
+				if (initialSecret) {
+					var once = initialSecret
+					initialSecret = ''
+					return Promise.resolve(once)
+				}
+				if (!apiBase || !token) {
+					return Promise.reject(new Error('Missing apiBase or token'))
+				}
+				return fetch(apiBase + '/api/stripeAccountSession', {
+					method: 'POST',
+					headers: {
+						'Content-Type': 'application/json',
+						authorization: token,
+						'accept-language': lang
+					},
+					body: '{}'
+				}).then(function (res) {
+					return res.json()
+				}).then(function (json) {
+					if (!json || json.code !== 200 || !json.data || !json.data.clientSecret) {
+						throw new Error((json && json.msg) || 'Failed to create account session')
+					}
+					return json.data.clientSecret
+				})
+			}
+
+			function loadConnectScript() {
+				return new Promise(function (resolve, reject) {
+					function ready() {
+						return !!(window.StripeConnect && typeof window.StripeConnect.init === 'function')
+					}
+					if (ready()) {
+						resolve(window.StripeConnect)
+						return
+					}
+					var script = document.createElement('script')
+					script.src = CONNECT_JS
+					script.async = true
+					var settled = false
+					var timer = setTimeout(function () {
+						if (settled) return
+						settled = true
+						reject(new Error('Stripe Connect.js network timeout'))
+					}, 20000)
+					script.onload = function () {
+						if (ready()) {
+							settled = true
+							clearTimeout(timer)
+							resolve(window.StripeConnect)
+							return
+						}
+						// 等 onLoad 回调（CDN 完整就绪）
+						try {
+							Object.defineProperty(window.StripeConnect || (window.StripeConnect = {}), 'onLoad', {
+								configurable: true,
+								set: function (fn) {
+									if (typeof fn === 'function') {
+										try { fn() } catch (e) {}
+									}
+									if (ready() && !settled) {
+										settled = true
+										clearTimeout(timer)
+										resolve(window.StripeConnect)
+									}
+								}
+							})
+						} catch (e) {}
+						var n = 0
+						var poll = setInterval(function () {
+							n++
+							if (ready()) {
+								clearInterval(poll)
+								if (!settled) {
+									settled = true
+									clearTimeout(timer)
+									resolve(window.StripeConnect)
+								}
+							} else if (n > 120) {
+								clearInterval(poll)
+								if (!settled) {
+									settled = true
+									clearTimeout(timer)
+									reject(new Error('Stripe Connect.js loaded but init() missing'))
+								}
+							}
+						}, 50)
+					}
+					script.onerror = function () {
+						if (settled) return
+						settled = true
+						clearTimeout(timer)
+						reject(new Error('Failed to load Connect.js (CDN blocked)'))
+					}
+					document.head.appendChild(script)
+				})
+			}
+
+			/** 与 @stripe/connect-js create() 等价：自定义元素 + setConnector */
+			function createConnectInstance(stripeConnect, initParams) {
+				var eager = null
+				try {
+					eager = initParams.fetchClientSecret()
+				} catch (err) {
+					eager = Promise.reject(err)
+				}
+				var raw = stripeConnect.init({
+					publishableKey: initParams.publishableKey,
+					fetchClientSecret: initParams.fetchClientSecret,
+					appearance: initParams.appearance,
+					metaOptions: {
+						sdk: true,
+						sdkOptions: { sdkVersion: 'hybrid-html' },
+						eagerClientSecretPromise: eager
+					}
+				})
+				return {
+					create: function (tagName) {
+						var htmlName = NAME_MAP[tagName] || tagName
+						var el = document.createElement(htmlName)
+						;['setOnExit', 'setCollectionOptions', 'setOnLoadError', 'setOnLoaderStart', 'setOnStepChange'].forEach(function (method) {
+							el[method] = function (value) {
+								var self = this
+								Promise.resolve(raw).then(function () {
+									var fn = self[method + 'InternalOnly']
+									if (typeof fn === 'function') fn.call(self, value)
+									else if (typeof self[method] === 'function' && self[method] !== el[method]) {
+										// already upgraded
+									}
+								})
+								// 同步兜底：若元素已升级则直接调 Internal / 原生方法
+								setTimeout(function () {
+									try {
+										if (typeof self[method + 'InternalOnly'] === 'function') {
+											self[method + 'InternalOnly'](value)
+										}
+									} catch (e) {}
+								}, 0)
+								self['__' + method] = value
+							}
+						})
+						Promise.resolve(raw).then(function (instance) {
+							if (!el.isConnected && !el.setConnector) {
+								var oldDisplay = el.style.display
+								el.style.display = 'none'
+								document.body.appendChild(el)
+								document.body.removeChild(el)
+								el.style.display = oldDisplay
+							}
+							if (!el.setConnector) {
+								throw new Error('Component not upgraded. Embedded Connect may be unsupported in this WebView.')
+							}
+							el.setConnector(instance.connect)
+							;['setOnExit', 'setCollectionOptions', 'setOnLoadError', 'setOnLoaderStart', 'setOnStepChange'].forEach(function (method) {
+								if (el['__' + method] !== undefined) {
+									try {
+										if (typeof el[method + 'InternalOnly'] === 'function') {
+											el[method + 'InternalOnly'](el['__' + method])
+										}
+									} catch (e) {}
+								}
+							})
+						}).catch(function (err) {
+							setStatus((err && err.message) || String(err), true)
+							notifyApp({ type: 'stripeOnboardError', message: (err && err.message) || String(err) })
+						})
+						return el
+					}
+				}
+			}
+
+			function mountOnboarding(instance) {
+				var onboarding = instance.create('account-onboarding')
+				if (typeof onboarding.setCollectionOptions === 'function') {
+					onboarding.setCollectionOptions({
+						fields: 'eventually_due',
+						futureRequirements: 'include'
+					})
+				}
+				if (typeof onboarding.setOnExit === 'function') {
+					onboarding.setOnExit(function () {
+						container.innerHTML = ''
+						setStatus('')
+						var done = document.createElement('div')
+						done.className = 'done'
+						done.innerHTML = '<div>You can return to the wallet.</div>'
+						var btn = document.createElement('button')
+						btn.textContent = 'Back'
+						btn.onclick = exitToApp
+						done.appendChild(btn)
+						container.appendChild(done)
+						exitToApp()
+					})
+				}
+				if (typeof onboarding.setOnLoadError === 'function') {
+					onboarding.setOnLoadError(function (err) {
+						var msg = (err && (err.error && err.error.message || err.message)) || 'Onboarding failed to load'
+						setStatus(msg, true)
+						notifyApp({ type: 'stripeOnboardError', message: msg })
+					})
+				}
+				container.innerHTML = ''
+				container.appendChild(onboarding)
+				setStatus('')
+			}
+
+			function boot() {
+				if (!publishableKey) {
+					setStatus('Missing publishable key', true)
+					return
+				}
+				if (!initialSecret && (!apiBase || !token)) {
+					setStatus('Missing API config (clientSecret / apiBase / token)', true)
+					return
+				}
+				setStatus('Loading Stripe Connect…')
+				loadConnectScript()
+					.then(function (Connect) {
+						setStatus('Preparing onboarding…')
+						var instance = createConnectInstance(Connect, {
+							publishableKey: publishableKey,
+							fetchClientSecret: fetchClientSecret,
+							appearance: {
+								overlays: 'dialog',
+								variables: {
+									colorPrimary: '#1EB3FF',
+									borderRadius: '12px'
+								}
+							}
+						})
+						mountOnboarding(instance)
+					})
+					.catch(function (err) {
+						var msg = (err && err.message) || String(err)
+						setStatus(msg, true)
+						notifyApp({ type: 'stripeOnboardError', message: msg })
+					})
+			}
+
+			if (document.readyState === 'loading') {
+				document.addEventListener('DOMContentLoaded', boot)
+			} else {
+				boot()
+			}
+		})()
+	</script>
+</body>
+</html>

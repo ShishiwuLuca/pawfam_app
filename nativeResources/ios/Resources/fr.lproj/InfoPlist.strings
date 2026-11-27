@@ -1,0 +1,5 @@
+/* Privacy usage descriptions — French */
+"NSLocationWhenInUseUsageDescription" = "PawFam utilise votre position pour l’ajouter à vos publications et pour trouver des services de promenade et de pension à proximité.";
+"NSCameraUsageDescription" = "PawFam utilise l’appareil photo pour prendre des photos de votre animal destinées aux publications, au profil et aux fonctionnalités d’IA.";
+"NSPhotoLibraryUsageDescription" = "PawFam accède à votre photothèque afin que vous puissiez choisir des photos pour les publications, le profil et les fonctionnalités d’IA.";
+"NSPhotoLibraryAddUsageDescription" = "PawFam enregistre les images dans votre photothèque lorsque vous choisissez de les enregistrer.";

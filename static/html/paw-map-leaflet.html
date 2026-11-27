@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+	<title>Paw Map</title>
+	<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+	<style>
+		* { box-sizing: border-box; margin: 0; padding: 0; }
+		html, body { width: 100%; height: 100%; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #fff; }
+		#app { display: flex; flex-direction: column; height: 100%; }
+		.bar {
+			display: flex; align-items: center; justify-content: space-between;
+			padding: 10px 12px; padding-top: calc(10px + env(safe-area-inset-top));
+			border-bottom: 1px solid rgba(0,0,0,.06); background: #fff; flex-shrink: 0;
+		}
+		.title { font-size: 16px; font-weight: 600; color: #12181d; }
+		.btn {
+			min-width: 64px; height: 34px; line-height: 34px; text-align: center;
+			padding: 0 14px; border-radius: 999px; background: #1eb3ff; color: #fff;
+			font-size: 14px; font-weight: 600; border: none;
+		}
+		.btn.ghost { background: #f3f6f8; color: #2e373f; }
+		.search {
+			margin: 10px 12px; padding: 0 12px; height: 40px; border-radius: 10px;
+			background: #f7fbff; border: 1px solid rgba(30,179,255,.14);
+			display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+		}
+		.search input {
+			flex: 1; height: 40px; border: none; outline: none; background: transparent; font-size: 15px;
+		}
+		.map-wrap { position: relative; height: 42vh; flex-shrink: 0; }
+		#map { width: 100%; height: 100%; }
+		.cross {
+			position: absolute; left: 50%; top: 50%; width: 16px; height: 16px;
+			margin-left: -8px; margin-top: -16px; pointer-events: none; z-index: 500;
+		}
+		.cross i {
+			display: block; width: 16px; height: 16px; border-radius: 50% 50% 50% 0;
+			background: #1eb3ff; transform: rotate(-45deg);
+			box-shadow: 0 3px 8px rgba(30,179,255,.35);
+		}
+		.panel { flex: 1; min-height: 0; background: #f7fbff; overflow: auto; padding: 4px 0 16px; }
+		.item {
+			display: flex; align-items: center; gap: 10px; padding: 12px 14px;
+			border-bottom: 1px solid rgba(0,0,0,.06); background: transparent;
+		}
+		.item.active { background: rgba(30,179,255,.06); }
+		.item-main { flex: 1; min-width: 0; }
+		.name { display: block; font-size: 15px; font-weight: 600; color: #12181d; }
+		.addr { display: block; margin-top: 4px; font-size: 12px; color: #8a8a8a; }
+		.radio {
+			width: 18px; height: 18px; border-radius: 50%; border: 2px solid #cfd6dc; flex-shrink: 0;
+		}
+		.radio.on {
+			border-color: #1eb3ff; background: #1eb3ff;
+			box-shadow: inset 0 0 0 3px #fff;
+		}
+		.hint { padding: 28px 14px; text-align: center; color: #8a8a8a; font-size: 14px; }
+	</style>
+</head>
+<body>
+	<div id="app">
+		<div class="bar">
+			<button class="btn ghost" id="btnCancel">Cancel</button>
+			<div class="title" id="title">Select location</div>
+			<button class="btn" id="btnDone">Done</button>
+		</div>
+		<div class="search">
+			<input id="keyword" type="search" placeholder="Search place" enterkeyhint="search" />
+		</div>
+		<div class="map-wrap">
+			<div id="map"></div>
+			<div class="cross"><i></i></div>
+		</div>
+		<div class="panel" id="panel">
+			<div class="hint" id="hint">Loading…</div>
+		</div>
+	</div>
+
+	<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+	<script>
+		(function () {
+			function qs(name) {
+				var m = new RegExp('[?&]' + name + '=([^&]*)').exec(location.search)
+				return m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : ''
+			}
+
+			var lang = (qs('lang') || 'en').toLowerCase()
+			var isZh = lang.indexOf('zh') === 0
+			var i18n = isZh ? {
+				title: '选择位置',
+				cancel: '取消',
+				done: '完成',
+				search: '搜索地点',
+				pick: '地图选点',
+				loading: '地图加载中',
+				empty: '搜索或选择附近地点',
+				none: '未找到地点',
+				need: '请选择地点'
+			} : {
+				title: 'Select location',
+				cancel: 'Cancel',
+				done: 'Done',
+				search: 'Search place',
+				pick: 'Map point',
+				loading: 'Loading map…',
+				empty: 'Search or pick nearby',
+				none: 'No places found',
+				need: 'Please select a place'
+			}
+
+			document.getElementById('title').textContent = i18n.title
+			document.getElementById('btnCancel').textContent = i18n.cancel
+			document.getElementById('btnDone').textContent = i18n.done
+			document.getElementById('keyword').placeholder = i18n.search
+			document.getElementById('hint').textContent = i18n.loading
+
+			var startLat = parseFloat(qs('lat')) || 51.5074
+			var startLng = parseFloat(qs('lng')) || -0.1278
+			var list = []
+			var current = -1
+			var selectedFromList = false
+			var ignoreMove = false
+			var searchTimer = null
+			var moveTimer = null
+
+			function shortCoord(lat, lng) {
+				return Number(lat).toFixed(5) + ', ' + Number(lng).toFixed(5)
+			}
+
+			function post(payload) {
+				try {
+					if (typeof uni !== 'undefined') {
+						if (typeof uni.setStorageSync === 'function') {
+							uni.setStorageSync('PAW_MAP_PICK_RESULT', JSON.stringify(payload))
+						}
+						if (typeof uni.postMessage === 'function') {
+							uni.postMessage({ data: payload })
+						}
+					}
+				} catch (e) {}
+				try {
+					if (typeof plus !== 'undefined' && plus.storage) {
+						plus.storage.setItem('PAW_MAP_PICK_RESULT', JSON.stringify(payload))
+					}
+				} catch (e2) {}
+				try {
+					if (window.parent && window.parent !== window) {
+						window.parent.postMessage(payload, '*')
+					}
+				} catch (e3) {}
+			}
+
+			function seed(lat, lng, name) {
+				list = [{
+					name: name || i18n.pick,
+					formatted_address: name || shortCoord(lat, lng),
+					lat: lat,
+					lng: lng
+				}]
+				current = 0
+				renderList()
+			}
+
+			function renderList() {
+				var panel = document.getElementById('panel')
+				if (!list.length) {
+					panel.innerHTML = '<div class="hint">' + i18n.empty + '</div>'
+					return
+				}
+				panel.innerHTML = list.map(function (item, index) {
+					return '<div class="item' + (index === current ? ' active' : '') + '" data-i="' + index + '">' +
+						'<div class="item-main"><span class="name"></span><span class="addr"></span></div>' +
+						'<div class="radio' + (index === current ? ' on' : '') + '"></div></div>'
+				}).join('')
+				var nodes = panel.querySelectorAll('.item')
+				for (var i = 0; i < nodes.length; i++) {
+					;(function (node, idx) {
+						node.querySelector('.name').textContent = list[idx].name
+						node.querySelector('.addr').textContent = list[idx].formatted_address
+						node.onclick = function () {
+							current = idx
+							selectedFromList = true
+							setView(list[idx].lat, list[idx].lng, true)
+							renderList()
+						}
+					})(nodes[i], i)
+				}
+			}
+
+			function setView(lat, lng, animate) {
+				ignoreMove = true
+				if (animate) map.flyTo([lat, lng], map.getZoom())
+				else map.setView([lat, lng], map.getZoom())
+				setTimeout(function () { ignoreMove = false }, 400)
+			}
+
+			function httpGet(url) {
+				return fetch(url, { headers: { Accept: 'application/json' } }).then(function (r) {
+					if (!r.ok) throw new Error('HTTP ' + r.status)
+					return r.json()
+				})
+			}
+
+			function reverse(lat, lng) {
+				var url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' +
+					encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lng) +
+					'&accept-language=' + encodeURIComponent(isZh ? 'zh' : 'en')
+				return httpGet(url).then(function (data) {
+					if (!data || (!data.display_name && !data.name)) throw new Error('empty')
+					var name = data.name || (data.address && (data.address.road || data.address.suburb || data.address.city)) || i18n.pick
+					list = [{
+						name: String(name),
+						formatted_address: String(data.display_name || name),
+						lat: parseFloat(data.lat) || lat,
+						lng: parseFloat(data.lon) || lng
+					}]
+					current = 0
+					selectedFromList = false
+					renderList()
+				}).catch(function () {
+					seed(lat, lng)
+				})
+			}
+
+			function search(q) {
+				if (!q) return
+				document.getElementById('hint').textContent = i18n.loading
+				var url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&q=' +
+					encodeURIComponent(q) + '&limit=12&accept-language=' + encodeURIComponent(isZh ? 'zh' : 'en')
+				httpGet(url).then(function (data) {
+					var rows = (Array.isArray(data) ? data : []).map(function (r) {
+						var lat = parseFloat(r.lat)
+						var lng = parseFloat(r.lon)
+						if (!isFinite(lat) || !isFinite(lng)) return null
+						var name = r.name || r.display_name || shortCoord(lat, lng)
+						return {
+							name: String(name),
+							formatted_address: String(r.display_name || name),
+							lat: lat,
+							lng: lng
+						}
+					}).filter(Boolean)
+					if (!rows.length) {
+						list = []
+						current = -1
+						document.getElementById('panel').innerHTML = '<div class="hint">' + i18n.none + '</div>'
+						return
+					}
+					list = rows
+					current = 0
+					selectedFromList = true
+					setView(rows[0].lat, rows[0].lng, true)
+					renderList()
+				}).catch(function () {
+					document.getElementById('panel').innerHTML = '<div class="hint">' + i18n.none + '</div>'
+				})
+			}
+
+			var map = L.map('map', { zoomControl: true }).setView([startLat, startLng], 15)
+			L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+				maxZoom: 19,
+				attribution: '&copy; OpenStreetMap'
+			}).addTo(map)
+
+			seed(startLat, startLng)
+			reverse(startLat, startLng)
+
+			map.on('moveend', function () {
+				if (ignoreMove || selectedFromList) return
+				clearTimeout(moveTimer)
+				moveTimer = setTimeout(function () {
+					var c = map.getCenter()
+					seed(c.lat, c.lng)
+					reverse(c.lat, c.lng)
+				}, 350)
+			})
+
+			map.on('click', function (e) {
+				selectedFromList = false
+				setView(e.latlng.lat, e.latlng.lng, false)
+				seed(e.latlng.lat, e.latlng.lng)
+				reverse(e.latlng.lat, e.latlng.lng)
+			})
+
+			setTimeout(function () { map.invalidateSize() }, 200)
+
+			document.getElementById('btnCancel').onclick = function () {
+				post({ action: 'cancel' })
+			}
+			document.getElementById('btnDone').onclick = function () {
+				var item = current >= 0 ? list[current] : null
+				if (!item) {
+					var c = map.getCenter()
+					item = { name: i18n.pick, formatted_address: shortCoord(c.lat, c.lng), lat: c.lat, lng: c.lng }
+				}
+				post({
+					action: 'confirm',
+					lat: item.lat,
+					lng: item.lng,
+					name: item.name || '',
+					formatted_address: item.formatted_address || ''
+				})
+			}
+
+			var input = document.getElementById('keyword')
+			input.addEventListener('input', function () {
+				clearTimeout(searchTimer)
+				var q = (input.value || '').trim()
+				if (!q) return
+				searchTimer = setTimeout(function () { search(q) }, 450)
+			})
+			input.addEventListener('keydown', function (e) {
+				if (e.key === 'Enter') {
+					e.preventDefault()
+					search((input.value || '').trim())
+				}
+			})
+		})()
+	</script>
+</body>
+</html>

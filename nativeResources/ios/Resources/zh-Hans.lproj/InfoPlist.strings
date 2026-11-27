@@ -1,0 +1,5 @@
+/* Privacy usage descriptions — Simplified Chinese */
+"NSLocationWhenInUseUsageDescription" = "PawFam 需要使用您的位置，以便在发布动态时添加地点，以及为您查找附近的遛狗和寄宿服务。";
+"NSCameraUsageDescription" = "PawFam 需要使用相机，以便拍摄宠物照片用于发布动态、个人资料和 AI 功能。";
+"NSPhotoLibraryUsageDescription" = "PawFam 需要访问相册，以便您选择照片用于发布动态、个人资料和 AI 功能。";
+"NSPhotoLibraryAddUsageDescription" = "当您选择保存时，PawFam 会将图片保存到您的相册。";

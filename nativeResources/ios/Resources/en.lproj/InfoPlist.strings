@@ -1,0 +1,5 @@
+/* Privacy usage descriptions — English */
+"NSLocationWhenInUseUsageDescription" = "PawFam uses your location to attach a place to posts and to find nearby walking and boarding services.";
+"NSCameraUsageDescription" = "PawFam uses the camera so you can take photos of your pet for posts, your profile, and AI features.";
+"NSPhotoLibraryUsageDescription" = "PawFam accesses your photo library so you can choose pictures for posts, your profile, and AI features.";
+"NSPhotoLibraryAddUsageDescription" = "PawFam saves images to your photo library when you choose to save them.";

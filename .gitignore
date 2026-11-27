@@ -1,0 +1,22 @@
+node_modules/
+unpackage/dist/
+unpackage/cache/
+unpackage/debug/
+.DS_Store
+.hbuilderx/
+*.apk
+*.aab
+*.ipa
+
+# signing material
+*.p12
+*.p8
+*.keystore
+*.jks
+*.mobileprovision
+*.certSigningRequest
+*.cer
+.env
+.env.*
+!.env.example
+
