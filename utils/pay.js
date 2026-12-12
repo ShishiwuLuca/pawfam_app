@@ -2,6 +2,7 @@
  * Stripe 支付
  * - App：uni.requestPayment(provider: 'stripe') 原生 PaymentSheet
  * - H5：本地页 Stripe Elements（stripePay.vue）
+ * - AI（ai_fee / ai_pack）：不进 payResult，页内验单
  */
 import config from '@/services/utils/config.js'
 import { t } from '@/locale/index.js'
@@ -10,10 +11,17 @@ const SECRET_KEY = 'PawFam_stripe_client_secret'
 const META_KEY = 'PawFam_stripe_pay_meta'
 const PAY_URL_KEY = 'PawFam_stripe_pay_webview_url'
 const AI_FEE_PENDING_KEY = 'PawFam_ai_fee_pending'
-const AI_RECOGNITION_RETURN_KEY = 'PawFam_ai_recognition_return'
+const AI_PAY_RETURN_KEY = 'PawFam_ai_pay_return'
+const AI_PAY_ROUTE_KEY = 'PawFam_ai_pay_route'
+const AI_PAY_SETTLED_KEY = 'PawFam_ai_pay_settled'
+const PAY_ROUTE_KEY = 'PawFam_pay_route'
+const PAY_SETTLED_KEY = 'PawFam_pay_settled'
 const META_TTL_MS = 30 * 60 * 1000
 
-export const AI_RECOGNITION_RETURN_EVENT = 'pawfam-ai-recognition-return'
+/** AI 支付完成/失败回跳（识别 / 问诊 / 次数包统一） */
+export const AI_PAY_RETURN_EVENT = 'pawfam-ai-pay-return'
+/** @deprecated 兼容旧名，等同 AI_PAY_RETURN_EVENT */
+export const AI_RECOGNITION_RETURN_EVENT = AI_PAY_RETURN_EVENT
 
 /** App 用原生 Stripe；其它端走 H5 Elements */
 export function getPayPlatform() {
@@ -25,15 +33,35 @@ export function getPayPlatform() {
 	// #endif
 }
 
+export function isAiPayMeta(meta) {
+	return !!(meta && (meta.biz === 'ai_fee' || meta.biz === 'ai_pack'))
+}
+
 export function setStripePayMeta(orderId, extra = {}) {
 	try {
 		const prev = getStripePayMeta() || {}
-		uni.setStorageSync(META_KEY, {
+		const next = {
 			...prev,
 			...(extra && typeof extra === 'object' ? extra : {}),
 			orderId: orderId != null ? String(orderId) : (prev.orderId || ''),
 			createdAt: Date.now()
-		})
+		}
+		uni.setStorageSync(META_KEY, next)
+		if (isAiPayMeta(next)) {
+			rememberAiPayRoute({
+				orderId: next.orderId,
+				biz: next.biz,
+				aiType: next.aiType
+			})
+		} else if (extra && Object.prototype.hasOwnProperty.call(extra, 'biz')) {
+			clearAiPayRoute()
+		}
+		if (next.orderId && !isAiPayMeta(next)) {
+			rememberPayRoute({
+				orderId: next.orderId,
+				biz: next.biz || ''
+			})
+		}
 	} catch (e) {}
 }
 
@@ -60,28 +88,216 @@ export function takeStripePayWebviewUrl() {
 	return ''
 }
 
-function isAiRecognitionPay(meta) {
-	return !!(meta && meta.biz === 'ai_fee' && meta.aiType === 'recognition')
+function readStoredPack(key) {
+	try {
+		const pack = uni.getStorageSync(key)
+		if (!pack || typeof pack !== 'object') return null
+		if (pack.at && Date.now() - pack.at > META_TTL_MS) {
+			uni.removeStorageSync(key)
+			return null
+		}
+		return pack
+	} catch (e) {
+		return null
+	}
 }
 
-/** 识别费付完留在 result，不进商城结果页 */
-export function notifyAiRecognitionReturn(orderId) {
+/** 支付宝回跳会晚于页内验单，meta 已被清掉。这条路由在验单后仍保留，用来拦住结果页。 */
+export function rememberAiPayRoute(payload = {}) {
+	const prev = readStoredPack(AI_PAY_ROUTE_KEY) || {}
+	const orderId = payload.orderId != null ? String(payload.orderId) : (prev.orderId || '')
+	if (orderId && prev.orderId && orderId !== String(prev.orderId)) {
+		try {
+			uni.removeStorageSync(AI_PAY_SETTLED_KEY)
+		} catch (e) {}
+	}
 	try {
-		uni.setStorageSync(AI_RECOGNITION_RETURN_KEY, {
+		uni.setStorageSync(AI_PAY_ROUTE_KEY, {
+			orderId,
+			biz: payload.biz || prev.biz || '',
+			aiType: payload.aiType || prev.aiType || '',
+			at: Date.now()
+		})
+	} catch (e) {}
+}
+
+export function clearAiPayRoute() {
+	try {
+		uni.removeStorageSync(AI_PAY_ROUTE_KEY)
+		uni.removeStorageSync(AI_PAY_SETTLED_KEY)
+	} catch (e) {}
+}
+
+export function getAiPayRoute() {
+	return readStoredPack(AI_PAY_ROUTE_KEY)
+}
+
+/**
+ * 结果页会清掉支付 meta，支付宝经浏览器回跳往往更晚。
+ * 这条路由单独保留订单号和业务类型，晚到的 scheme 仍能验单。
+ */
+export function rememberPayRoute(payload = {}) {
+	const prev = readStoredPack(PAY_ROUTE_KEY) || {}
+	const orderId = payload.orderId != null ? String(payload.orderId) : (prev.orderId || '')
+	if (!orderId) return
+	if (prev.orderId && orderId !== String(prev.orderId)) {
+		try {
+			uni.removeStorageSync(PAY_SETTLED_KEY)
+		} catch (e) {}
+	}
+	try {
+		uni.setStorageSync(PAY_ROUTE_KEY, {
+			orderId,
+			biz: payload.biz != null ? String(payload.biz) : (prev.biz || ''),
+			at: Date.now()
+		})
+	} catch (e) {}
+}
+
+export function getPayRoute() {
+	return readStoredPack(PAY_ROUTE_KEY)
+}
+
+export function markPaySettled(orderId, status) {
+	try {
+		uni.setStorageSync(PAY_SETTLED_KEY, {
+			orderId: orderId != null ? String(orderId) : '',
+			status: status === 'success' ? 'success' : 'pending',
+			at: Date.now()
+		})
+	} catch (e) {}
+}
+
+/** 同一单已经验过成功：浏览器晚到的 scheme 不要再开一页失败结果 */
+export function shouldIgnoreLatePayReturn(orderId) {
+	const pack = readStoredPack(PAY_SETTLED_KEY)
+	if (!pack || pack.status !== 'success') return false
+	if (!orderId || !pack.orderId) return false
+	return String(pack.orderId) === String(orderId)
+}
+
+let lastPayResultNav = { id: '', at: 0 }
+
+/** PaymentSheet 回调和 scheme 回跳会各开一次结果页，短时间内只放行一次 */
+export function claimPayResultNav(orderId) {
+	const id = orderId != null ? String(orderId) : ''
+	const now = Date.now()
+	if (id && lastPayResultNav.id === id && now - lastPayResultNav.at < 5000) return false
+	lastPayResultNav = { id, at: now }
+	return true
+}
+
+function markAiPaySettled(orderId) {
+	try {
+		uni.setStorageSync(AI_PAY_SETTLED_KEY, {
 			orderId: orderId != null ? String(orderId) : '',
 			at: Date.now()
 		})
 	} catch (e) {}
-	try {
-		uni.$emit(AI_RECOGNITION_RETURN_EVENT)
-	} catch (e) {}
 }
 
-export function takeAiRecognitionReturn() {
+function isAiPaySettled(orderId) {
+	const pack = readStoredPack(AI_PAY_SETTLED_KEY)
+	if (!pack) return false
+	if (!orderId || !pack.orderId) return true
+	return String(pack.orderId) === String(orderId)
+}
+
+/**
+ * 当前回跳是否必须留在 AI 业务页。
+ * 商城/委托单会写入非 AI 的 biz，此时不再拦截。
+ */
+export function shouldKeepAiPayOnPage(orderId) {
+	const meta = getStripePayMeta() || {}
+	if (meta.biz && !isAiPayMeta(meta)) return false
+	if (isAiPayMeta(meta)) {
+		if (!orderId || !meta.orderId || String(meta.orderId) === String(orderId)) return true
+	}
+	const route = getAiPayRoute()
+	if (route && (route.biz === 'ai_fee' || route.biz === 'ai_pack')) {
+		if (!orderId || !route.orderId || String(route.orderId) === String(orderId)) return true
+	}
+	return false
+}
+
+/**
+ * 通知 AI 业务页：支付结束，请页内验单
+ * @param {{ orderId?: string, status?: 'success'|'fail', biz?: string, aiType?: string }} payload
+ */
+export function notifyAiPayReturn(payload = {}) {
+	const meta = getStripePayMeta() || {}
+	const route = getAiPayRoute() || {}
+	const pack = {
+		orderId: payload.orderId != null ? String(payload.orderId) : String(meta.orderId || route.orderId || ''),
+		status: payload.status === 'fail' ? 'fail' : 'success',
+		biz: payload.biz || meta.biz || route.biz || '',
+		aiType: payload.aiType || meta.aiType || route.aiType || '',
+		at: Date.now()
+	}
+	if (pack.biz === 'ai_fee' || pack.biz === 'ai_pack') {
+		rememberAiPayRoute({
+			orderId: pack.orderId,
+			biz: pack.biz,
+			aiType: pack.aiType
+		})
+	}
+	if (pack.status !== 'fail') markAiPaySettled(pack.orderId)
 	try {
-		const pack = uni.getStorageSync(AI_RECOGNITION_RETURN_KEY)
+		uni.setStorageSync(AI_PAY_RETURN_KEY, pack)
+	} catch (e) {}
+	try {
+		uni.$emit(AI_PAY_RETURN_EVENT, pack)
+	} catch (e) {}
+	return pack
+}
+
+/**
+ * AI 费用/次数包：通知业务页验单并拦住支付结果页。
+ * 同一单只通知一次（支付宝浏览器回跳常常晚到，那时 meta 已经清掉）。
+ * @returns {boolean} true 表示已按 AI 处理，调用方不要再打开 payResult
+ */
+export function handoffAiPayReturn(opts = {}) {
+	const meta = getStripePayMeta() || {}
+	const route = getAiPayRoute() || {}
+	const orderId =
+		opts.orderId != null && opts.orderId !== ''
+			? String(opts.orderId)
+			: String(meta.orderId || route.orderId || '')
+	if (!shouldKeepAiPayOnPage(orderId)) return false
+	const fail = opts.status === 'fail' || opts.fail === true
+	if (!isAiPaySettled(orderId)) {
+		notifyAiPayReturn({
+			orderId,
+			status: fail ? 'fail' : 'success',
+			biz: opts.biz || meta.biz || route.biz || '',
+			aiType: opts.aiType || meta.aiType || route.aiType || ''
+		})
+	}
+	return true
+}
+
+/** 用户已取消：记下这一单，避免支付宝 scheme 晚到后再当成成功或打开结果页 */
+export function sealAiPayReturn(orderId) {
+	const route = getAiPayRoute() || {}
+	const meta = getStripePayMeta() || {}
+	markAiPaySettled(orderId || meta.orderId || route.orderId || '')
+}
+
+/** @deprecated 兼容旧调用 */
+export function notifyAiRecognitionReturn(orderId) {
+	return notifyAiPayReturn({
+		orderId,
+		status: 'success',
+		biz: 'ai_fee',
+		aiType: 'recognition'
+	})
+}
+
+export function takeAiPayReturn() {
+	try {
+		const pack = uni.getStorageSync(AI_PAY_RETURN_KEY)
 		if (!pack || typeof pack !== 'object') return null
-		uni.removeStorageSync(AI_RECOGNITION_RETURN_KEY)
+		uni.removeStorageSync(AI_PAY_RETURN_KEY)
 		if (pack.at && Date.now() - pack.at > META_TTL_MS) return null
 		return pack
 	} catch (e) {
@@ -89,26 +305,38 @@ export function takeAiRecognitionReturn() {
 	}
 }
 
-function openPayResult(orderId, fail) {
+/** @deprecated 兼容旧调用 */
+export function takeAiRecognitionReturn() {
+	return takeAiPayReturn()
+}
+
+function openMallPayResult(orderId, fail) {
+	if (!claimPayResultNav(orderId)) return
 	const meta = getStripePayMeta() || {}
-	if (isAiRecognitionPay(meta)) {
-		notifyAiRecognitionReturn(orderId || meta.orderId || '')
-		return
-	}
+	const route = getPayRoute() || {}
+	const biz = meta.biz || route.biz || ''
 	const qs = []
 	if (orderId) qs.push(`orderId=${encodeURIComponent(orderId)}`)
-	if (meta.biz) qs.push(`biz=${encodeURIComponent(meta.biz)}`)
+	if (biz) qs.push(`biz=${encodeURIComponent(biz)}`)
 	if (meta.aiType) qs.push(`aiType=${encodeURIComponent(meta.aiType)}`)
 	if (fail) qs.push('hint=fail')
 	const url = '/pages/mall/payResult' + (qs.length ? `?${qs.join('&')}` : '')
+	uni.reLaunch({
+		url,
+		fail: () => {
+			uni.redirectTo({ url })
+		}
+	})
+}
+
+function openPayResult(orderId, fail) {
+	const status = fail ? 'fail' : 'success'
+	if (handoffAiPayReturn({ orderId, status })) return
 	// iOS 上 PaymentSheet 关闭动画会吞掉紧接着的 redirectTo，延迟后再 reLaunch
+	// 延迟窗口内若已确认是 AI 回跳（支付宝浏览器晚到），不再进结果页
 	setTimeout(() => {
-		uni.reLaunch({
-			url,
-			fail: () => {
-				uni.redirectTo({ url })
-			}
-		})
+		if (handoffAiPayReturn({ orderId, status })) return
+		openMallPayResult(orderId, fail)
 	}, 400)
 }
 
@@ -178,10 +406,21 @@ function requestNativeStripePay(data, meta = {}) {
 				console.warn('[pay] requestPayment fail', err)
 				if (isUserCancel(err)) {
 					clearAiFeePendingStorage()
-					uni.showToast({ icon: 'none', title: t('已取消支付') })
-					return
+					const cur = getStripePayMeta() || {}
+					if (isAiPayMeta(cur) || shouldKeepAiPayOnPage(orderId)) {
+						notifyAiPayReturn({
+							orderId,
+							status: 'fail',
+							biz: cur.biz,
+							aiType: cur.aiType
+						})
+						sealAiPayReturn(orderId)
+						uni.showToast({ icon: 'none', title: t('已取消支付') })
+						return
+					}
+					// 委托单/商城：支付宝回跳的取消文案不可靠，已扣款也常带 cancel
 				}
-				// 支付宝等回跳常在已扣款后仍走 fail。不带 hint=fail，交给结果页向服务器验单
+				// 不带 hint=fail，交给结果页向服务器验单
 				openPayResult(orderId, false)
 			}
 		})
@@ -227,7 +466,7 @@ function goH5StripePay(clientSecret, orderId, publishKey = '') {
 /**
  * 统一拉起支付（推荐）
  * @param {object} data startPay 返回的 data
- * @param {{ orderId?: string|number }} [meta]
+ * @param {{ orderId?: string|number, biz?: string, aiType?: string }} [meta]
  */
 export function launchStripePay(data, meta = {}) {
 	if (!data || typeof data !== 'object') {

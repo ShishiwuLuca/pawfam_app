@@ -40,7 +40,7 @@
 				<text>£{{ displayPrice }}</text>
 			</view>
 			<view class="bottom__btns">
-				<!-- <view class="bottom__btn bottom__btn--ghost" @click="openSku('car')">加入购物车</view> -->
+				<view class="bottom__btn bottom__btn--ghost" @click="openSku('car')">{{ t('加入购物车') }}</view>
 				<view class="bottom__btn" @click="openSku('pay')">{{ t('立即购买') }}</view>
 			</view>
 		</view>
@@ -51,7 +51,7 @@
 				<view class="skupop__close" @click="closeSku">
 					<uni-icons type="closeempty" size="22" color="#A8A8A8"></uni-icons>
 				</view>
-				<text class="skupop__title">{{ t('立即购买') }}</text>
+				<text class="skupop__title">{{ payType === 'pay' ? t('立即购买') : t('加入购物车') }}</text>
 
 				<view class="shop-info">
 					<image class="shop-info__cover" :src="detail.main_img || imglist[0]" mode="aspectFill"></image>
@@ -104,7 +104,7 @@
 						<text class="row__val">£{{ postage || '0' }}</text>
 					</view>
 
-					<view class="row" @click="opencoupon">
+					<view class="row" v-if="!isGuest" @click="opencoupon">
 						<text class="row__name">{{ t('优惠券') }}</text>
 						<view class="row__input">
 							<text v-if="couid">- £{{ couitem.amount }}</text>
@@ -115,9 +115,8 @@
 					</view>
 				</scroll-view>
 
-				<view class="skupop__btn" @click="onBuy">{{ t('立即购买') }}</view>
-				<!-- <view class="skupop__btn" v-if="payType === 'pay'" @click="onBuy">立即购买</view>
-				<view class="skupop__btn" v-else @click="addCar">加入购物车</view> -->
+				<view class="skupop__btn" v-if="payType === 'pay'" @click="onBuy">{{ t('立即购买') }}</view>
+				<view class="skupop__btn" v-else @click="addCar">{{ t('加入购物车') }}</view>
 			</view>
 		</uni-popup>
 
@@ -139,6 +138,7 @@
 				<view class="skupop__btn" @click="closecoupon">{{ t('确定') }}</view>
 			</view>
 		</uni-popup>
+		<GuestAuthSheet ref="guestAuth" />
 	</view>
 </template>
 
@@ -156,9 +156,11 @@
 	} from '@/services/utils/request.js'
 	import { launchStripePay, getPayPlatform } from '@/utils/pay.js'
 	import i18n from '@/locale/mixin.js'
+	import { isGuestSession } from '@/utils/guest.js'
+	import GuestAuthSheet from '@/components/GuestAuthSheet/GuestAuthSheet.vue'
 
 	export default {
-		components: { GlassNavbar },
+		components: { GlassNavbar, GuestAuthSheet },
 		mixins: [i18n],
 		data() {
 			return {
@@ -178,6 +180,7 @@
 				},
 				skuNums: 999,
 				payType: 'pay',
+				isGuest: false,
 				postage: '0',
 				Couponlist: [],
 				couid: '',
@@ -198,6 +201,7 @@
 			if (this.id) this.getdetail()
 		},
 		onShow() {
+			this.isGuest = isGuestSession()
 			if (!uni.getStorageSync('PawFamToken')) return
 			const picked = uni.getStorageSync('addressDefault')
 			if (picked && picked.id) {
@@ -214,7 +218,13 @@
 		methods: {
 			ensureLogin() {
 				if (uni.getStorageSync('PawFamToken')) return true
-				uni.navigateTo({ url: '/pages/login/login' })
+				const redirect = '/pages/mall/goodsDetail?id=' + (this.id || '')
+				this.$refs.guestAuth && this.$refs.guestAuth.open({
+					loginRedirect: redirect,
+					onGuest: () => {
+						this.isGuest = true
+					}
+				})
 				return false
 			},
 			splitList(val) {
@@ -385,7 +395,7 @@
 					shop_id: this.id,
 					num: this.num,
 					spec_info: this.skuInfo || '',
-					coupon_id: this.couid || '',
+					coupon_id: this.isGuest ? '' : (this.couid || ''),
 					order_type: 0
 				}).then((res) => {
 					uni.hideLoading()

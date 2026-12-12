@@ -1,988 +1,350 @@
 <template>
-
 	<view class="detail">
-
-		<GlassNavbar ref="navbar" :title="t('保姆详情')" />
-
-
-
-		<view class="banner" v-if="banner.length">
-
-			<swiper class="banner__swiper" circular :autoplay="banner.length > 1" @change="onSwiperChange">
-
-				<swiper-item v-for="(item, index) in banner" :key="index">
-
-					<image :src="item" mode="aspectFill" @click="preview(index)"></image>
-
-				</swiper-item>
-
-			</swiper>
-
-			<text class="banner__idx">{{ current + 1 }}/{{ banner.length }}</text>
-
-		</view>
-
-		<view class="banner banner--empty" v-else>
-
-			<image src="/static/logo.png" mode="aspectFit"></image>
-
-		</view>
-
-
+		<GlassNavbar ref="navbar" :title="t('宠托师详情')" />
 
 		<view class="profile">
-
-			<image class="profile__avatar" :src="detail.img || '/static/logo.png'" mode="aspectFill" @click="goUserHome"></image>
-
-			<view class="profile__meta">
-
-				<text class="profile__name">{{ detail.name || 'PawFam' }}</text>
-
-				<text class="profile__title">{{ detail.title || '' }}</text>
-
+			<image class="profile__avatar" :src="avatar" mode="aspectFill" @click="goUserHome"></image>
+			<view class="profile__main">
+				<text class="profile__name">{{ detail.title || detail.name || t('宠托师') }}</text>
 				<text class="profile__score">★ {{ scoreText }} · {{ comCount }} {{ t('条评价') }}</text>
-
+				<text class="profile__addr" v-if="detail.address">{{ detail.address }}</text>
 			</view>
-
 		</view>
 
-
-
-		<view class="tabs">
-
-			<view class="tabs__item" :class="{ active: tabIndex === 0 }" @click="tabIndex = 0">{{ t('信息') }}</view>
-
-			<view class="tabs__item" :class="{ active: tabIndex === 1 }" @click="tabIndex = 1">{{ t('评论') }}</view>
-
-			<view class="tabs__item" :class="{ active: tabIndex === 2 }" @click="tabIndex = 2">{{ t('服务') }}</view>
-
+		<view class="card" v-if="detail.about">
+			<text class="card__tit">{{ t('自我介绍') }}</text>
+			<text class="card__txt">{{ detail.about }}</text>
 		</view>
 
-
-
-		<view class="panel" v-show="tabIndex === 0">
-
-			<text class="panel__tit">{{ t('介绍') }}</text>
-
-			<text class="panel__txt">{{ detail.about || t('暂无介绍') }}</text>
-
-			<text class="panel__tit">{{ t('技能') }}</text>
-
-			<view class="skill" v-for="(item, index) in skillList" :key="index">
-
-				<uni-icons type="checkbox" size="18" color="#1EB3FF"></uni-icons>
-
-				<text>{{ item }}</text>
-
+		<view class="card">
+			<text class="card__tit">{{ t('服务') }}</text>
+			<view class="price" v-for="item in services" :key="item.key">
+				<text class="price__name">{{ item.name }}</text>
+				<text class="price__amount">£{{ item.amount }}</text>
+				<text class="price__unit">/{{ item.unit }}</text>
 			</view>
-
-			<view class="empty" v-if="!skillList.length">{{ t('暂无技能标签') }}</view>
-
+			<view class="empty" v-if="!services.length">{{ t('暂无服务') }}</view>
 		</view>
 
+		<view class="card" v-if="detail.tag">
+			<text class="card__tit">{{ t('联系方式') }}</text>
+			<text class="card__txt">{{ detail.tag }}</text>
+		</view>
 
+		<view class="card" v-if="license">
+			<text class="card__tit">{{ t('营业执照') }}</text>
+			<image class="license" :src="license" mode="aspectFill" @click="previewLicense"></image>
+		</view>
 
-		<view class="panel" v-show="tabIndex === 1">
-
+		<view class="card">
+			<text class="card__tit">{{ t('评论') }}</text>
 			<view class="review" v-for="(item, index) in comList" :key="item.id || index">
-
 				<image class="review__avatar" :src="item.img || '/static/logo.png'" mode="aspectFill"></image>
-
 				<view class="review__body">
-
 					<view class="review__row">
-
 						<text class="review__name">{{ item.name || 'PawFam' }}</text>
-
 						<text class="review__score">★ {{ Number(item.score || 0).toFixed(1) }}</text>
-
 					</view>
-
-					<text class="review__time">{{ item.addTime || '' }}</text>
-
+					<text class="review__time">{{ item.addTime || item.add_time || '' }}</text>
 					<text class="review__content">{{ item.content || '' }}</text>
-
 				</view>
-
 			</view>
-
 			<view class="empty" v-if="!comList.length">{{ t('暂无评论') }}</view>
-
 		</view>
-
-
-
-		<view class="panel" v-show="tabIndex === 2">
-
-			<view class="service" v-if="detail.board_status == '1'">
-
-				<view class="service__head">
-
-					<view>
-
-						<text class="service__name">{{ t('寄宿') }}</text>
-
-						<text class="service__sub">{{ t('在保姆家里') }}</text>
-
-					</view>
-
-					<view class="service__price-wrap">
-
-						<text class="service__price">£{{ detail.board_price }}</text>
-
-						<text class="service__sub">{{ t('每天') }}</text>
-
-					</view>
-
-				</view>
-
-				<view class="service__extra" v-for="(item, index) in detail.boarding_service || []" :key="'b' + index">
-
-					<text>{{ item.name }}</text>
-
-					<text>+£{{ item.price }}/{{ t('天') }}</text>
-
-				</view>
-
-			</view>
-
-
-
-			<view class="service" v-if="detail.walk_status == '1'">
-
-				<view class="service__head">
-
-					<view>
-
-						<text class="service__name">{{ t('遛狗') }}</text>
-
-						<text class="service__sub">{{ t('在你家附近') }}</text>
-
-					</view>
-
-					<view class="service__price-wrap">
-
-						<text class="service__price">£{{ detail.walk_price }}</text>
-
-						<text class="service__sub">{{ t('每天') }}</text>
-
-					</view>
-
-				</view>
-
-				<view class="service__extra" v-for="(item, index) in detail.walking_service || []" :key="'w' + index">
-
-					<text>{{ item.name }}</text>
-
-					<text>+£{{ item.price }}/{{ t('天') }}</text>
-
-				</view>
-
-			</view>
-
-
-
-			<view class="service" v-if="detail.wash_status == '1'">
-
-				<view class="service__head">
-
-					<view>
-
-						<text class="service__name">{{ t('美容') }}</text>
-
-						<text class="service__sub">{{ t('在保姆家里') }}</text>
-
-					</view>
-
-					<view class="service__price-wrap">
-
-						<text class="service__price">£{{ detail.wash_price }}</text>
-
-						<text class="service__sub">{{ t('每天') }}</text>
-
-					</view>
-
-				</view>
-
-				<view class="service__extra" v-for="(item, index) in detail.wash_service || []" :key="'g' + index">
-
-					<text>{{ item.name }}</text>
-
-					<text>+£{{ item.price }}/{{ t('天') }}</text>
-
-				</view>
-
-			</view>
-
-
-
-			<view class="empty" v-if="!hasService">{{ t('暂无服务') }}</view>
-
-		</view>
-
-
 
 		<view class="footer">
-
 			<view class="footer__btn" @click="goOrder">{{ t('立即预约') }}</view>
-
 		</view>
-
 	</view>
-
 </template>
 
-
-
 <script>
-
 	import GlassNavbar from '@/components/GlassNavbar/GlassNavbar.vue'
-
 	import { sitterCommentList, sitterInfo } from '@/services/utils/request.js'
-
 	import i18n from '@/locale/mixin.js'
 
-
-
 	export default {
-
 		components: { GlassNavbar },
-
 		mixins: [i18n],
-
 		data() {
-
 			return {
-
 				uid: '',
-
 				type: '',
-
-				current: 0,
-
-				tabIndex: 0,
-
 				detail: {},
-
-				banner: [],
-
-				skillList: [],
-
 				comList: [],
-
 				comCount: 0,
-
 				serviceValue: 1
-
 			}
-
 		},
-
 		computed: {
-
+			avatar() {
+				const imgs = this.images
+				return imgs[0] || this.detail.img || '/static/logo.png'
+			},
+			license() {
+				if (!this.flag('boardStatus', 'board_status')) return ''
+				return this.images[1] || ''
+			},
+			images() {
+				return this.detail.imgs ? String(this.detail.imgs).split(',').filter(Boolean) : []
+			},
 			scoreText() {
-
 				const n = Number(this.detail.score)
-
-				return Number.isFinite(n) ? n.toFixed(1) : '0.0'
-
+				return Number.isFinite(n) && n > 0 ? n.toFixed(1) : '0.0'
 			},
-
-			hasService() {
-
-				return this.detail.board_status == '1' || this.detail.walk_status == '1' || this.detail.wash_status == '1'
-
+			services() {
+				const rows = [
+					{ key: 'walking', on: this.flag('walkStatus', 'walk_status'), price: this.field('walkPrice', 'walk_price'), name: this.t('遛狗'), unit: this.t('每次'), value: 1 },
+					{ key: 'grooming', on: this.flag('washStatus', 'wash_status'), price: this.field('washPrice', 'wash_price'), name: this.t('美容'), unit: this.t('每次'), value: 2 },
+					{ key: 'boarding', on: this.flag('boardStatus', 'board_status'), price: this.field('boardPrice', 'board_price'), name: this.t('寄宿'), unit: this.t('每小时'), value: 0 }
+				]
+				return rows.filter((row) => row.on && this.money(row.price)).map((row) => ({
+					...row,
+					amount: this.money(row.price)
+				}))
 			}
-
 		},
-
 		onLoad(option) {
-
 			this.uid = option.uid || ''
-
 			this.type = option.type || ''
-
-			if (this.type === 'boarding') this.serviceValue = 0
-
-			else if (this.type === 'grooming') this.serviceValue = 2
-
-			else this.serviceValue = 1
-
+			this.serviceValue = this.type === 'boarding' ? 0 : (this.type === 'grooming' ? 2 : 1)
 			this.getDetail()
-
 			this.getcomList()
-
 		},
-
 		onPageScroll(e) {
-
 			this.$refs.navbar && this.$refs.navbar.updateScroll(e.scrollTop)
-
 		},
-
 		methods: {
-
-			onSwiperChange(e) {
-
-				this.current = e.detail.current
-
+			field(camel, snake) {
+				const data = this.detail || {}
+				if (data[camel] != null && data[camel] !== '') return data[camel]
+				return data[snake] != null ? data[snake] : ''
 			},
-
-			preview(index) {
-
-				if (!this.banner.length) return
-
-				uni.previewImage({ urls: this.banner, current: this.banner[index] })
-
+			flag(camel, snake) {
+				return String(this.field(camel, snake)) === '1'
 			},
-
+			money(value) {
+				const amount = Number(value)
+				if (!Number.isFinite(amount) || amount <= 0) return ''
+				return amount % 1 === 0 ? String(amount) : amount.toFixed(2)
+			},
 			goUserHome() {
-
 				if (!this.uid) return
-
 				uni.navigateTo({ url: '/pages/user/userHome?id=' + this.uid })
-
 			},
-
+			previewLicense() {
+				if (!this.license) return
+				uni.previewImage({ urls: [this.license] })
+			},
 			getcomList() {
-
 				sitterCommentList({
-
 					page: 1,
-
 					size: 50,
-
 					uid: this.uid
-
 				}).then((res) => {
-
 					if (res.code !== 200) return
-
 					this.comList = (res.data && res.data.list) || []
-
 					this.comCount = (res.data && res.data.count) || 0
-
 				})
-
 			},
-
 			getDetail() {
-
 				uni.showLoading({ title: this.t('加载中') })
-
 				sitterInfo({ uid: this.uid }).then((res) => {
-
 					uni.hideLoading()
-
 					if (res.code !== 200) {
-
 						return uni.showToast({ icon: 'none', title: res.msg || this.t('加载失败') })
-
 					}
-
-					const data = res.data || {}
-
-					this.detail = data
-
-					this.banner = data.imgs ? String(data.imgs).split(',').filter(Boolean) : []
-
-					this.skillList = data.tag ? String(data.tag).split(',').filter(Boolean) : []
-
-					if (data.board_status == '1' && this.type === 'boarding') this.serviceValue = 0
-
-					if (data.walk_status == '1' && this.type === 'walking') this.serviceValue = 1
-
-					if (data.wash_status == '1' && this.type === 'grooming') this.serviceValue = 2
-
+					this.detail = res.data || {}
+					const matched = this.services.find((item) => item.key === this.type)
+					if (matched) this.serviceValue = matched.value
 				}).catch(() => {
-
 					uni.hideLoading()
-
 					uni.showToast({ icon: 'none', title: this.t('网络异常') })
-
 				})
-
 			},
-
 			goOrder() {
-
 				if (!this.uid) return
-
+				const audit = Number(this.detail.auditStatus != null ? this.detail.auditStatus : this.detail.audit_status)
+				if (audit !== 1) {
+					return uni.showToast({ icon: 'none', title: this.t('该宠托师暂不可预约') })
+				}
 				uni.navigateTo({
-
 					url: `/pages/doctor/fuOrder?type=${this.serviceValue}&uid=${this.uid}`
-
 				})
-
 			}
-
 		}
-
 	}
-
 </script>
 
-
-
 <style lang="scss" scoped>
-
 	.detail {
-
 		min-height: 100vh;
-
 		background: $paw-bg;
-
-		padding-bottom: 180rpx;
-
+		padding: 8rpx $page-padding-x 180rpx;
 		box-sizing: border-box;
-
 	}
-
-
-
-	.banner {
-
-		position: relative;
-
-		width: 100%;
-
-		height: 520rpx;
-
-		background: #e8f4fc;
-
-
-
-		&__swiper {
-
-			width: 100%;
-
-			height: 100%;
-
-
-
-			image {
-
-				width: 100%;
-
-				height: 100%;
-
-			}
-
-		}
-
-
-
-		&__idx {
-
-			position: absolute;
-
-			right: 24rpx;
-
-			bottom: 24rpx;
-
-			padding: 6rpx 16rpx;
-
-			border-radius: 999rpx;
-
-			background: rgba(0, 0, 0, 0.45);
-
-			color: #fff;
-
-			font-size: 22rpx;
-
-		}
-
-
-
-		&--empty {
-
-			display: flex;
-
-			align-items: center;
-
-			justify-content: center;
-
-
-
-			image {
-
-				width: 160rpx;
-
-				height: 160rpx;
-
-			}
-
-		}
-
-	}
-
-
-
 	.profile {
-
 		display: flex;
-
-		gap: 20rpx;
-
-		margin: -56rpx 24rpx 0;
-
-		padding: 24rpx;
-
-		background: $paw-white;
-
-		border-radius: $paw-radius-xl;
-
-		box-shadow: $paw-shadow-card;
-
-		position: relative;
-
-		z-index: 2;
-
-
-
-		&__avatar {
-
-			width: 112rpx;
-
-			height: 112rpx;
-
-			border-radius: 28rpx;
-
-			border: 4rpx solid #fff;
-
-			background: $paw-brand-tint;
-
-			flex-shrink: 0;
-
-		}
-
-
-
-		&__meta {
-
-			flex: 1;
-
-			min-width: 0;
-
-		}
-
-
-
-		&__name {
-
-			display: block;
-
-			font-size: 34rpx;
-
-			font-weight: 700;
-
-			color: $paw-text;
-
-		}
-
-
-
-		&__title {
-
-			display: block;
-
-			margin-top: 6rpx;
-
-			font-size: 24rpx;
-
-			color: $paw-text-secondary;
-
-		}
-
-
-
-		&__score {
-
-			display: block;
-
-			margin-top: 10rpx;
-
-			font-size: 24rpx;
-
-			color: $paw-brand-dark;
-
-		}
-
-	}
-
-
-
-	.tabs {
-
-		display: flex;
-
-		margin: 24rpx;
-
-		padding: 8rpx;
-
-		background: $paw-white;
-
-		border-radius: 999rpx;
-
-		box-shadow: $paw-shadow-card;
-
-
-
-		&__item {
-
-			flex: 1;
-
-			text-align: center;
-
-			height: 64rpx;
-
-			line-height: 64rpx;
-
-			border-radius: 999rpx;
-
-			font-size: 26rpx;
-
-			color: $paw-text-secondary;
-
-
-
-			&.active {
-
-				background: $paw-gradient-brand;
-
-				color: #fff;
-
-				font-weight: 600;
-
-			}
-
-		}
-
-	}
-
-
-
-	.panel {
-
-		margin: 0 24rpx 24rpx;
-
-		padding: 28rpx;
-
-		background: $paw-white;
-
-		border-radius: $paw-radius-xl;
-
-		box-shadow: $paw-shadow-card;
-
-
-
-		&__tit {
-
-			display: block;
-
-			font-size: 28rpx;
-
-			font-weight: 700;
-
-			color: $paw-text;
-
-			margin: 8rpx 0 12rpx;
-
-		}
-
-
-
-		&__txt {
-
-			display: block;
-
-			font-size: 26rpx;
-
-			line-height: 1.6;
-
-			color: $paw-text-secondary;
-
-			margin-bottom: 20rpx;
-
-			white-space: pre-wrap;
-
-		}
-
-	}
-
-
-
-	.skill {
-
-		display: flex;
-
 		align-items: center;
-
-		gap: 12rpx;
-
-		padding: 12rpx 0;
-
-		font-size: 26rpx;
-
-		color: $paw-text;
-
-	}
-
-
-
-	.review {
-
-		display: flex;
-
-		gap: 16rpx;
-
-		padding: 20rpx 0;
-
-		border-bottom: 1rpx solid rgba(0, 0, 0, 0.05);
-
-
-
-		&:last-child {
-
-			border-bottom: none;
-
-		}
-
-
-
+		gap: 24rpx;
+		margin-top: 24rpx;
+		padding: 28rpx;
+		border-radius: 24rpx;
+		background: #fff;
 		&__avatar {
-
-			width: 72rpx;
-
-			height: 72rpx;
-
-			border-radius: 50%;
-
-			flex-shrink: 0;
-
+			width: 144rpx;
+			height: 144rpx;
+			border-radius: 32rpx;
+			background: #f0f9ff;
+			flex: none;
 		}
-
-
-
-		&__body {
-
+		&__main {
 			flex: 1;
-
 			min-width: 0;
-
 		}
-
-
-
-		&__row {
-
-			display: flex;
-
-			justify-content: space-between;
-
-			gap: 12rpx;
-
-		}
-
-
-
 		&__name {
-
-			font-size: 26rpx;
-
-			font-weight: 600;
-
+			display: block;
+			font-size: 36rpx;
+			font-weight: 700;
 			color: $paw-text;
-
+			line-height: 1.3;
 		}
-
-
-
 		&__score {
-
-			font-size: 22rpx;
-
-			color: $paw-brand-dark;
-
-		}
-
-
-
-		&__time {
-
 			display: block;
-
-			margin-top: 4rpx;
-
-			font-size: 22rpx;
-
-			color: #b0b0b0;
-
-		}
-
-
-
-		&__content {
-
-			display: block;
-
 			margin-top: 10rpx;
-
-			font-size: 26rpx;
-
-			color: $paw-text-secondary;
-
-			line-height: 1.5;
-
-		}
-
-	}
-
-
-
-	.service {
-
-		padding: 20rpx 0;
-
-		border-bottom: 1rpx solid rgba(0, 0, 0, 0.05);
-
-
-
-		&:last-child {
-
-			border-bottom: none;
-
-		}
-
-
-
-		&__head {
-
-			display: flex;
-
-			justify-content: space-between;
-
-			align-items: flex-start;
-
-		}
-
-
-
-		&__name {
-
-			display: block;
-
-			font-size: 30rpx;
-
-			font-weight: 700;
-
-			color: $paw-text;
-
-		}
-
-
-
-		&__sub {
-
-			display: block;
-
-			margin-top: 6rpx;
-
-			font-size: 22rpx;
-
-			color: $paw-text-secondary;
-
-			text-align: right;
-
-		}
-
-
-
-		&__price-wrap {
-
-			text-align: right;
-
-		}
-
-
-
-		&__price {
-
-			display: block;
-
-			font-size: 32rpx;
-
-			font-weight: 700;
-
-			color: $paw-brand-dark;
-
-		}
-
-
-
-		&__extra {
-
-			display: flex;
-
-			justify-content: space-between;
-
-			margin-top: 14rpx;
-
+			color: #f5a623;
 			font-size: 24rpx;
-
-			color: $paw-text-secondary;
-
+			font-weight: 700;
 		}
-
+		&__addr {
+			display: block;
+			margin-top: 8rpx;
+			overflow: hidden;
+			color: $paw-text-muted;
+			font-size: 24rpx;
+			white-space: nowrap;
+			text-overflow: ellipsis;
+		}
 	}
-
-
-
+	.card {
+		margin-top: 20rpx;
+		padding: 28rpx;
+		border-radius: 24rpx;
+		background: #fff;
+		&__tit {
+			display: block;
+			margin-bottom: 16rpx;
+			font-size: 28rpx;
+			font-weight: 700;
+			color: $paw-text;
+		}
+		&__txt {
+			display: block;
+			color: $paw-text;
+			font-size: 28rpx;
+			line-height: 1.6;
+			white-space: pre-wrap;
+			word-break: break-word;
+		}
+	}
+	.price {
+		display: flex;
+		align-items: baseline;
+		gap: 10rpx;
+		height: 80rpx;
+		& + & {
+			border-top: 1rpx solid $paw-border;
+		}
+		&__name {
+			width: 88rpx;
+			font-size: 28rpx;
+			font-weight: 600;
+			color: $paw-text;
+		}
+		&__amount {
+			font-size: 32rpx;
+			font-weight: 700;
+			color: $paw-brand;
+		}
+		&__unit {
+			font-size: 22rpx;
+			color: $paw-text-muted;
+		}
+	}
+	.license {
+		width: 220rpx;
+		height: 160rpx;
+		border-radius: 16rpx;
+		background: #f0f9ff;
+	}
+	.review {
+		display: flex;
+		gap: 16rpx;
+		padding: 20rpx 0;
+		& + & {
+			border-top: 1rpx solid $paw-border;
+		}
+		&__avatar {
+			width: 72rpx;
+			height: 72rpx;
+			border-radius: 50%;
+			background: #f0f9ff;
+			flex: none;
+		}
+		&__body {
+			flex: 1;
+			min-width: 0;
+		}
+		&__row {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12rpx;
+		}
+		&__name {
+			font-size: 28rpx;
+			font-weight: 700;
+			color: $paw-text;
+		}
+		&__score {
+			color: #f5a623;
+			font-size: 24rpx;
+			font-weight: 700;
+		}
+		&__time {
+			display: block;
+			margin-top: 4rpx;
+			color: $paw-text-muted;
+			font-size: 22rpx;
+		}
+		&__content {
+			display: block;
+			margin-top: 8rpx;
+			color: $paw-text;
+			font-size: 26rpx;
+			line-height: 1.5;
+		}
+	}
 	.empty {
-
-		padding: 40rpx 0;
-
-		text-align: center;
-
+		color: $paw-text-muted;
 		font-size: 26rpx;
-
-		color: #b0b0b0;
-
 	}
-
-
-
 	.footer {
-
 		position: fixed;
-
 		left: 0;
-
 		right: 0;
-
 		bottom: 0;
-
-		padding: 20rpx 32rpx calc(20rpx + env(safe-area-inset-bottom));
-
-		background: rgba(255, 255, 255, 0.96);
-
-		box-shadow: 0 -8rpx 24rpx rgba(26, 43, 58, 0.06);
-
-		z-index: 20;
-
-
-
+		padding: 16rpx 32rpx calc(16rpx + env(safe-area-inset-bottom));
+		background: #fff;
 		&__btn {
-
-			@include paw-btn-primary;
-
-			width: 100%;
-
-			border-radius: $paw-radius-pill;
-
+			height: 88rpx;
+			border-radius: 999rpx;
+			background: $paw-brand;
+			color: #fff;
+			text-align: center;
+			line-height: 88rpx;
+			font-size: 30rpx;
+			font-weight: 700;
 		}
-
 	}
-
 </style>
-

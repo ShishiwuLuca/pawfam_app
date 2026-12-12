@@ -1,10 +1,10 @@
 <template>
 	<view class="paysuccess">
 		<GlassNavbar ref="navbar" :title="t('支付结果')" />
-		<view v-if="checking" class="paysuccess__checking">
+		<view v-if="checking && !suppress" class="paysuccess__checking">
 			<text class="paysuccess__desc">{{ t('正在确认支付结果') }}…</text>
 		</view>
-		<template v-else>
+		<template v-else-if="!suppress">
 			<image
 				class="paysuccess__img"
 				:src="type === 'success' ? '/static/kong/payok.png' : '/static/kong/payfail.png'"
@@ -13,7 +13,7 @@
 			<text class="paysuccess__tit">{{ type === 'success' ? t('支付成功') : t('支付失败') }}</text>
 			<text class="paysuccess__desc">{{ resultDesc }}</text>
 		</template>
-		<view class="paysuccess__btns" v-if="!checking">
+		<view class="paysuccess__btns" v-if="!checking && !suppress">
 			<view class="paysuccess__btn" @click="primaryAction">{{ primaryBtnText }}</view>
 			<view class="paysuccess__btn paysuccess__btn--ghost" @click="goIndex">{{ t('返回首页') }}</view>
 		</view>
@@ -22,9 +22,9 @@
 
 <script>
 	import GlassNavbar from '@/components/GlassNavbar/GlassNavbar.vue'
-	import { verifyMallOrderPaid, checkWalletPay } from '@/services/api/mall.js'
-	import { userSitterOrderList } from '@/services/utils/request.js'
-	import { getStripePayMeta, clearStripePayMeta, setStripePayMeta } from '@/utils/pay.js'
+	import { verifyMallOrderPaid, checkWalletPay, checkAiPackPay } from '@/services/api/mall.js'
+	import { checkSitterPay } from '@/services/utils/request.js'
+	import { getStripePayMeta, clearStripePayMeta, setStripePayMeta, isAiPayMeta, handoffAiPayReturn, getAiPayRoute, getPayRoute, markPaySettled, shouldKeepAiPayOnPage } from '@/utils/pay.js'
 	import { invalidateUser } from '@/stores/session.js'
 	import { clearAiFeePending, markAiFeePendingPaid } from '@/utils/aiFeePay.js'
 	import i18n from '@/locale/mixin.js'
@@ -36,6 +36,7 @@
 			return {
 				type: 'fail',
 				checking: true,
+				suppress: false,
 				verifyStatus: '',
 				orderIdFromQuery: '',
 				biz: '',
@@ -46,29 +47,38 @@
 			isAiFee() {
 				return this.biz === 'ai_fee'
 			},
+			isAiPack() {
+				return this.biz === 'ai_pack'
+			},
 			isSitterOrder() {
 				return this.biz === 'sitter'
 			},
 			resultDesc() {
 				if (this.type === 'success') {
+					if (this.isAiPack) {
+						return this.t('支付成功，次数已到账')
+					}
 					if (this.isAiFee) {
 						return this.t('支付成功，可继续使用 AI 服务')
 					}
 					if (this.isSitterOrder) {
-						return this.t('订单已提交，可在任务委托中查看')
+						return this.t('支付成功，可在待接单中查看')
 					}
 					return this.t('订单已提交，可在商城订单中查看')
 				}
 				if (this.verifyStatus === 'pending') {
-					return this.isAiFee
+					return this.isAiFee || this.isAiPack
 						? this.t('支付尚未确认，请稍后重试')
 						: this.t('支付尚未确认，请稍后在订单列表查看或重新支付')
 				}
-				return this.isAiFee
+				return this.isAiFee || this.isAiPack
 					? this.t('支付失败，请重试')
 					: this.t('请返回订单列表重新支付')
 			},
 			primaryBtnText() {
+				if (this.isAiPack) {
+					return this.type === 'success' ? this.t('查看次数') : this.t('返回')
+				}
 				if (this.isAiFee) {
 					return this.type === 'success' ? this.t('继续使用') : this.t('返回')
 				}
@@ -76,15 +86,45 @@
 			}
 		},
 		onLoad(option) {
-			this.orderIdFromQuery = (option && (option.orderId || option.oid)) || ''
-			const meta = getStripePayMeta()
-			this.biz = (option && option.biz) || meta.biz || ''
+			const meta = getStripePayMeta() || {}
+			const route = getAiPayRoute() || {}
+			const payRoute = getPayRoute() || {}
+			const queryId = (option && (option.orderId || option.oid)) || ''
+			const routeMatches = !queryId || !payRoute.orderId || String(payRoute.orderId) === String(queryId)
+			this.orderIdFromQuery = queryId || meta.orderId || (routeMatches ? (payRoute.orderId || '') : '')
+			this.biz = (option && option.biz) || meta.biz || (routeMatches ? (payRoute.biz || '') : '')
 			this.aiType = (option && option.aiType) || meta.aiType || ''
-			if (this.orderIdFromQuery) {
+			const keepAi =
+				isAiPayMeta(meta) ||
+				this.biz === 'ai_fee' ||
+				this.biz === 'ai_pack' ||
+				shouldKeepAiPayOnPage(this.orderIdFromQuery || meta.orderId || route.orderId || '')
+			if (this.orderIdFromQuery && !keepAi) {
 				setStripePayMeta(this.orderIdFromQuery, {
 					biz: this.biz,
 					aiType: this.aiType
 				})
+			}
+
+			// AI 业务不应停在本页：交给业务页验单后立刻离开
+			if (keepAi) {
+				this.suppress = true
+				this.checking = false
+				const fail = !!(
+					option &&
+					(option.hint === 'fail' || option.type === 'fail' || option.redirect_status === 'failed')
+				)
+				const biz = this.biz || route.biz || ''
+				const aiType = this.aiType || route.aiType || ''
+				if (fail && biz === 'ai_fee') clearAiFeePending()
+				handoffAiPayReturn({
+					orderId: this.orderIdFromQuery || meta.orderId || route.orderId || '',
+					status: fail ? 'fail' : 'success',
+					biz,
+					aiType
+				})
+				this.leaveAiPage(biz, aiType)
+				return
 			}
 
 			// App WebView 误入结果页：不调需登录接口，直接桥接回 App
@@ -109,7 +149,6 @@
 				this.type = 'fail'
 				this.checking = false
 				clearStripePayMeta()
-				if (this.isAiFee) clearAiFeePending()
 				return
 			}
 
@@ -128,21 +167,38 @@
 			this.$refs.navbar && this.$refs.navbar.updateScroll(e.scrollTop)
 		},
 		methods: {
-			async verifySitterOrderPaid(orderId) {
-				const match = (res) => {
-					const list = (res && res.data && res.data.list) || []
-					return list.some((item) => item && String(item.id) === String(orderId))
+			leaveAiPage(biz, aiType) {
+				let url = '/pages/ai/result'
+				if (biz === 'ai_pack') {
+					const type = aiType === 'consultation' ? 'consultation' : 'recognition'
+					url = '/pages/ai/packs?type=' + type
+				} else if (aiType === 'consultation') {
+					url = '/pages/ai/qa'
 				}
+				uni.navigateBack({
+					fail: () => {
+						uni.reLaunch({ url })
+					}
+				})
+			},
+			async verifySitterOrderPaid(orderId) {
 				try {
-					const paidRes = await userSitterOrderList({ page: 1, size: 20, status: 2 })
-					if (paidRes && paidRes.code === 200 && match(paidRes)) {
+					const res = await checkSitterPay({ order_id: orderId })
+					if (res && res.code === 200 && res.data && res.data.paid) {
 						return { verified: true, status: 'paid' }
 					}
-					const pendingRes = await userSitterOrderList({ page: 1, size: 20, status: 1 })
-					if (pendingRes && pendingRes.code === 200 && match(pendingRes)) {
-						return { verified: false, status: 'pending' }
+					return { verified: false, status: 'pending' }
+				} catch (e) {
+					return { verified: false, status: 'error' }
+				}
+			},
+			async verifyAiPackPay(orderId) {
+				try {
+					const res = await checkAiPackPay({ order_id: orderId })
+					if (res && res.code === 200 && res.data && res.data.paid) {
+						return { verified: true, status: 'paid' }
 					}
-					return { verified: false, status: 'unknown' }
+					return { verified: false, status: 'pending' }
 				} catch (e) {
 					return { verified: false, status: 'error' }
 				}
@@ -177,7 +233,9 @@
 					for (let i = 0; i < 8; i++) {
 						result = this.isAiFee
 							? await this.verifyAiFeePay(orderId)
-							: this.isSitterOrder
+							: this.isAiPack
+								? await this.verifyAiPackPay(orderId)
+								: this.isSitterOrder
 								? await this.verifySitterOrderPaid(orderId)
 								: await verifyMallOrderPaid(orderId)
 						if (result.verified) break
@@ -189,7 +247,13 @@
 					}
 					this.verifyStatus = result.status
 					this.type = result.verified ? 'success' : 'fail'
-					if (result.verified && this.isAiFee) {
+					markPaySettled(orderId, result.verified ? 'success' : 'pending')
+					if (result.verified && this.isAiPack) {
+						invalidateUser()
+						this.$nextTick(() => {
+							setTimeout(() => this.continuePack(), 400)
+						})
+					} else if (result.verified && this.isAiFee) {
 						invalidateUser()
 						markAiFeePendingPaid()
 						// AI 费用：验单成功后自动回跳并继续识别/问诊，避免停在结果页导致用户重传再付一次
@@ -212,11 +276,27 @@
 				uni.reLaunch({ url: '/pages/index/index' })
 			},
 			primaryAction() {
+				if (this.isAiPack) {
+					this.continuePack()
+					return
+				}
 				if (this.isAiFee) {
 					this.continueAi()
 					return
 				}
 				this.goOrder()
+			},
+			continuePack() {
+				if (this._packContinuing) return
+				const type = this.aiType === 'consultation' ? 'consultation' : 'recognition'
+				const paid = this.type === 'success' ? '&paid=1' : ''
+				this._packContinuing = true
+				uni.reLaunch({
+					url: '/pages/ai/packs?type=' + type + paid,
+					fail: () => {
+						this._packContinuing = false
+					}
+				})
 			},
 			continueAi() {
 				if (this._aiContinuing) return
@@ -245,8 +325,11 @@
 				uni.reLaunch({ url })
 			},
 			goOrder() {
-				const url = this.isSitterOrder ? '/pages/mine/taskOrder' : '/pages/mall/orderList'
-				uni.redirectTo({
+				const url = this.isSitterOrder
+					? '/pages/mine/taskOrder?status=7'
+					: '/pages/mall/orderList'
+				const open = this.isSitterOrder ? uni.reLaunch : uni.redirectTo
+				open({
 					url,
 					fail: () => {
 						uni.reLaunch({ url })

@@ -1,10 +1,11 @@
 <script>
 	import { preloadSession } from '@/stores/session.js'
 	import '@/locale/index.js'
-	import { setStripePayMeta, getStripePayMeta, notifyAiRecognitionReturn } from '@/utils/pay.js'
+	import { setStripePayMeta, getStripePayMeta, getPayRoute, shouldIgnoreLatePayReturn } from '@/utils/pay.js'
 	import { parsePayDoneScheme, openAppPayResult } from '@/utils/payBridge.js'
 
 	let lastPayScheme = ''
+	let payIntentBound = false
 
 	function consumePayDeepLink() {
 		// #ifdef APP-PLUS
@@ -22,15 +23,27 @@
 				const wv = plus.webview.getWebviewById('pawfam-stripe-pay')
 				if (wv) wv.close()
 			} catch (e) {}
-			const meta = getStripePayMeta()
-			const orderId = parsed.orderId || meta.orderId || ''
-			if (orderId) setStripePayMeta(orderId)
-			const latest = getStripePayMeta()
-			if (latest.biz === 'ai_fee' && latest.aiType === 'recognition') {
-				notifyAiRecognitionReturn(orderId)
-				return
-			}
-			openAppPayResult({ orderId, status: parsed.status })
+			const meta = getStripePayMeta() || {}
+			const route = getPayRoute() || {}
+			const orderId = parsed.orderId || meta.orderId || route.orderId || ''
+			if (!orderId) return
+			if (shouldIgnoreLatePayReturn(orderId)) return
+			const biz = meta.biz || route.biz || ''
+			setStripePayMeta(orderId, biz ? { biz } : {})
+			// scheme 不带订单结果。redirect_status 在支付宝回跳里也不准，一律交给结果页向服务器验单
+			openAppPayResult({ orderId, biz, status: 'success' })
+		} catch (e) {}
+		// #endif
+	}
+
+	function bindPayIntent() {
+		// #ifdef APP-PLUS
+		if (payIntentBound) return
+		payIntentBound = true
+		try {
+			plus.globalEvent.addEventListener('newintent', () => {
+				setTimeout(consumePayDeepLink, 50)
+			})
 		} catch (e) {}
 		// #endif
 	}
@@ -38,6 +51,7 @@
 	export default {
 		onLaunch: function() {
 			preloadSession()
+			bindPayIntent()
 			consumePayDeepLink()
 		},
 		onShow: function() {

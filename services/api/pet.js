@@ -194,6 +194,15 @@ export function commentSitterOrder(query) {
 export function sitterAffirmOrder(query) {
 	return requests('/api/sitterAffirmOrder', query, 'post')
 }
+export function releaseSitterOrder(query) {
+	return requests('/api/releaseSitterOrder', query, 'post')
+}
+export function grabSitterOrder(query) {
+	return requests('/api/grabSitterOrder', query, 'post')
+}
+export function sitterHallList(query) {
+	return requests('/api/sitterHallList', query, 'get')
+}
 export function remindSitterPay(query) {
 	return requests('/api/remindSitterPay', query, 'post')
 }
@@ -202,4 +211,7 @@ export function completeSitterService(query) {
 }
 export function sitterOrderInfo(query) {
 	return requests('/api/sitterOrderInfo', query, 'get')
+}
+export function checkSitterPay(query) {
+	return requests('/api/checkSitterPay', query, 'get')
 }

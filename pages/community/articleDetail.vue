@@ -85,6 +85,7 @@
 	import { getCachedUser, fetchUser } from '@/stores/session.js'
 	import config from '@/services/utils/config.js'
 	import i18n from '@/locale/mixin.js'
+	import { blockGuestAction } from '@/utils/guest.js'
 
 	export default {
 		components: { GlassNavbar, CommentPopup },
@@ -137,6 +138,7 @@
 				return !!uni.getStorageSync('PawFamToken')
 			},
 			ensureLogin() {
+				if (this.isLoggedIn() && blockGuestAction()) return false
 				if (this.isLoggedIn()) return true
 				uni.showModal({
 					title: this.t('提示'),

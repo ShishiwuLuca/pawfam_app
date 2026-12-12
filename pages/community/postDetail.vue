@@ -117,6 +117,7 @@
 	} from '@/services/utils/request.js'
 	import { getCachedUser, fetchUser } from '@/stores/session.js'
 	import i18n from '@/locale/mixin.js'
+	import { blockGuestAction } from '@/utils/guest.js'
 
 	export default {
 		components: { GlassNavbar, CommentPopup },
@@ -159,9 +160,12 @@
 				return []
 			},
 			ensureLogin() {
-				if (uni.getStorageSync('PawFamToken')) return true
-				uni.navigateTo({ url: '/pages/login/login' })
-				return false
+				if (!uni.getStorageSync('PawFamToken')) {
+					uni.navigateTo({ url: '/pages/login/login' })
+					return false
+				}
+				if (blockGuestAction()) return false
+				return true
 			},
 			goUserHome(uid) {
 				if (!uid) return

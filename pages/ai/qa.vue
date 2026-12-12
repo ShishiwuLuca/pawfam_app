@@ -81,49 +81,37 @@
 					</view>
 					<text class="content">{{ t('我是您的AI宠物医生') }}</text>
 					<text class="content">{{ t('欢迎来到我们AI宠物诊所，请问我今天有什么可以帮助这位可爱的小家伙~') }}</text>
-					<text v-if="aiFeeConsultation > 0" class="content feeTip">{{ t('本次问诊费用') }}：£{{ aiFeeConsultation.toFixed(2) }}</text>
+					<text v-if="creditConsultation > 0" class="content feeTip">{{ t('剩余次数') }} {{ creditConsultation }}</text>
+					<text v-else-if="aiFeeConsultation > 0" class="content feeTip">{{ t('本次问诊费用') }}：£{{ aiFeeConsultation.toFixed(2) }}</text>
 
-					<view v-if="showPayChooser" class="payChooser">
-						<text class="payChooser__title">{{ t('请选择支付方式') }}</text>
-						<text class="payChooser__meta">{{ t('当前余额') }}：£{{ payBalance.toFixed(2) }}</text>
-						<text v-if="pendingQuestion" class="payChooser__q">{{ pendingQuestion }}</text>
-						<view class="payChooser__actions">
-							<view
-								class="payChooser__btn payChooser__btn--balance"
-								:class="{ disabled: payBalance + 1e-9 < payFee }"
-								@click="onPayBalance"
-							>
-								<text>{{ t('余额支付') }}</text>
-							</view>
-							<view
-								class="payChooser__btn payChooser__btn--stripe"
-								:class="{ disabled: stripePaying }"
-								@click="onPayStripe"
-							>
-								<text>{{ t('Stripe支付') }}</text>
-							</view>
-						</view>
-						<text v-if="payHint" class="payChooser__hint">{{ payHint }}</text>
-						<view class="payChooser__cancel" @click="cancelPayChooser">
-							<text>{{ t('取消') }}</text>
-						</view>
+					<view v-if="payChecking" class="payChooser">
+						<text class="payChooser__title">{{ t('正在确认支付结果') }}…</text>
 					</view>
 
-					<view v-else-if="!loadingPreQuestion" class="preQuestionsView">
-						<view class="titleView">
-							<text class="titleText">{{ t('你可以试着问我') }}</text>
-							<view class="reloadBtn" @click="getRandomQuestions()">
-								<uni-icons type="refreshempty" size="14" color="#1EB3FF"></uni-icons>
-								<text class="reloadText">{{ t('换一换') }}</text>
-							</view>
-						</view>
-						<view class="questionItem" v-for="(item, qIndex) in showPreQuestions" :key="qIndex">
-							<text class="question">{{ item }}</text>
-							<view class="askBtn" @click="startSession(item)">
-								<text class="text">{{ t('去提问') }}</text>
-							</view>
-						</view>
-					</view>
+					<AiPayChooser
+						v-else-if="showPayChooser"
+						variant="block"
+						:title="guestMode ? t('请先完成支付') : t('请选择支付方式')"
+						:fee="payFee"
+						:balance="payBalance"
+						:credit="creditConsultation"
+						:guest-mode="guestMode"
+						:hint="payHint"
+						:question="pendingQuestion || ''"
+						:stripe-paying="stripePaying"
+						:show-cancel="true"
+						@balance="onPayBalance"
+						@stripe="onPayStripe"
+						@buyPack="goPacks"
+						@cancel="cancelPayChooser"
+					/>
+
+					<AiPreQuestions
+						v-else-if="!loadingPreQuestion"
+						:questions="showPreQuestions"
+						@reload="getRandomQuestions()"
+						@ask="startSession"
+					/>
 				</view>
 
 				<template v-if="isSession == '1' || isSession == '2'">
@@ -312,20 +300,28 @@
 		generateReport,
 		getPicResult,
 		getReport,
-		getSessionDetail
+		getSessionDetail,
+		abandonFee
 	} from '@/services/utils/Ai.js'
 	import { uploadImage } from '@/services/utils/cameraUtil.js'
 	import GlassNavbar from '@/components/GlassNavbar/GlassNavbar.vue'
+	import AiPayChooser from '@/components/AiPayChooser/AiPayChooser.vue'
+	import AiPreQuestions from '@/components/AiPreQuestions/AiPreQuestions.vue'
 	import i18n from '@/locale/mixin.js'
-	import { fetchUser, invalidateUser } from '@/stores/session.js'
-	import { payAiFeeWithStripe, takeAiFeePending, getWalletBalance, getAiFeeConsultation } from '@/utils/aiFeePay.js'
+	import { fetchUser, invalidateUser, getCachedUser, setCachedUser } from '@/stores/session.js'
+	import { payAiFeeWithStripe, takeAiFeePending, clearAiFeePending, getWalletBalance, getAiFeeConsultation, readAiCredit, readAiPrepaid, consumeCachedCredit, aiFeeRefundHint } from '@/utils/aiFeePay.js'
+	import { AI_PAY_RETURN_EVENT } from '@/utils/pay.js'
+	import { handleAiPayReturn } from '@/utils/aiPayConfirm.js'
+	import { isGuestSession } from '@/utils/guest.js'
 
 	const HISTORY_PROMPT = '医生已完成本次病情信息采集，历史病情采集有助于医生进行深度推理，是否需要补充?'
 
 	export default {
 		mixins: [i18n],
 		components: {
-			GlassNavbar
+			GlassNavbar,
+			AiPayChooser,
+			AiPreQuestions
 		},
 		data() {
 			return {
@@ -373,6 +369,7 @@
 				sessionId: '',
 				sessionData: null,
 				showPayChooser: false,
+				guestMode: isGuestSession(),
 				pendingQuestion: '',
 				payFee: 0,
 				payBalance: 0,
@@ -381,6 +378,8 @@
 				balancePaying: false,
 				prepaidReady: false,
 				paidReturn: false,
+				payChecking: false,
+				creditConsultation: 0,
 				reportPolls: 0
 			}
 		},
@@ -401,6 +400,9 @@
 			} catch (e) {}
 		},
 		onLoad(options) {
+			this.guestMode = isGuestSession()
+			this._onAiPayReturn = () => this.onAiPayFinished()
+			uni.$on(AI_PAY_RETURN_EVENT, this._onAiPayReturn)
 			if (options.id && options.petId) {
 				this.currentStep = 4
 				this.lockInput = true
@@ -416,7 +418,9 @@
 			if (options.paid === '1' || options.paid === 1) {
 				this.paidReturn = true
 			}
-			fetchUser({ force: true })
+			fetchUser({ force: true }).then((u) => {
+				this.creditConsultation = readAiCredit('consultation', u)
+			})
 			getPetList().then((res) => {
 				const list = []
 				;(res.data || []).forEach((item) => {
@@ -424,10 +428,28 @@
 				})
 				this.petlist = list
 				this.resumeConsultationFromPending()
+				this.onAiPayFinished()
 			}).catch(() => {
 				this.getpet()
 				this.resumeConsultationFromPending()
+				this.onAiPayFinished()
 			})
+		},
+		onShow() {
+			this.guestMode = isGuestSession()
+			this.onAiPayFinished()
+			if (this.showPayChooser && !this.guestMode && this.pendingQuestion) {
+				fetchUser({ force: true }).then((u) => {
+					const left = readAiCredit('consultation', u)
+					this.creditConsultation = left
+					if (left > 0 && this.aiFeeConsultation > 0) {
+						const q = this.pendingQuestion
+						this._creditPending = true
+						this.cancelPayChooser()
+						this.doStartSession(q)
+					}
+				}).catch(() => {})
+			}
 		},
 		onPageScroll(e) {
 			this.$refs.navbar && this.$refs.navbar.updateScroll(e.scrollTop)
@@ -441,6 +463,7 @@
 					confirmText: that.t('确定'),
 					success(res) {
 						if (res.confirm) {
+							that.refundOnAbandon('user exit mid consultation')
 							that.isSession = '2'
 							uni.navigateBack()
 						}
@@ -450,6 +473,7 @@
 			}
 		},
 		onUnload() {
+			if (this._onAiPayReturn) uni.$off(AI_PAY_RETURN_EVENT, this._onAiPayReturn)
 			if (this.typingInterval) {
 				clearInterval(this.typingInterval)
 				this.typingInterval = null
@@ -457,6 +481,10 @@
 			if (this.reportTimer) {
 				clearInterval(this.reportTimer)
 				this.reportTimer = null
+			}
+			// 问诊已扣费但未出报告：退出时退费（幂等）
+			if (this.isSession == '1' || (this.isSession == '2' && !this.generating)) {
+				this.refundOnAbandon('unload without report')
 			}
 		},
 		methods: {
@@ -648,6 +676,7 @@
 				this.payHint = ''
 			},
 			onPayBalance() {
+				if (this.guestMode) return
 				if (!this.showPayChooser || this.balancePaying || this.stripePaying) return
 				if (this.payBalance + 1e-9 < this.payFee) {
 					this.payHint = this.t('余额不足，请使用 Stripe 支付')
@@ -655,22 +684,23 @@
 				}
 				const q = this.pendingQuestion
 				this.balancePaying = true
+				this._payVia = 'wallet'
 				this.cancelPayChooser()
 				this.doStartSession(q)
 			},
-			promptFeeReturned() {
+			promptFeeReturned(via) {
 				const fee = Number(this.payFee) > 0 ? Number(this.payFee) : this.aiFeeConsultation
 				if (!(fee > 0)) return
 				uni.showModal({
 					title: this.t('提示'),
-					content: this.t('报告生成失败，资金已退回余额'),
+					content: this.t('操作失败') + '，' + aiFeeRefundHint(via),
 					showCancel: false,
 					confirmText: this.t('确定')
 				})
 			},
 			resumeConsultationFromPending() {
 				const pending = takeAiFeePending()
-				if (pending && pending.kind === 'consultation' && pending.questions) {
+				if (pending && pending.kind === 'consultation' && pending.questions && pending.paid) {
 					if (pending.pet && (pending.pet.pet_profile_id || pending.pet.id)) {
 						this.currentPet = pending.pet
 					}
@@ -687,8 +717,58 @@
 					})
 				}
 			},
+			hydratePendingConsultation() {
+				const pending = (() => {
+					try {
+						return uni.getStorageSync('PawFam_ai_fee_pending') || null
+					} catch (e) {
+						return null
+					}
+				})()
+				if (pending && pending.kind === 'consultation' && pending.questions) {
+					this.pendingQuestion = pending.questions
+					if (pending.pet && (pending.pet.pet_profile_id || pending.pet.id)) {
+						this.currentPet = pending.pet
+					}
+				}
+			},
+			onAiPayFinished() {
+				this.hydratePendingConsultation()
+				handleAiPayReturn({
+					owner: this,
+					biz: 'ai_fee',
+					aiType: 'consultation',
+					onStart: () => {
+						this.payChecking = true
+						this.showPayChooser = false
+						this.stripePaying = false
+					},
+					onVerified: () => {
+						this.payChecking = false
+						this.showPayChooser = false
+						this.payHint = ''
+						const q = this.pendingQuestion
+						invalidateUser()
+						fetchUser({ force: true }).finally(() => {
+							if (q) this.doStartSession(q)
+							else {
+								this.prepaidReady = true
+								uni.showToast({
+									icon: 'none',
+									title: this.t('支付成功，请重新描述问题，本次不会重复扣费')
+								})
+							}
+						})
+					},
+					onFailed: (hint) => {
+						this.payChecking = false
+						this.stripePaying = false
+						this.openPayChooser(this.pendingQuestion || '', { hint })
+					}
+				})
+			},
 			onPayStripe() {
-				if (!this.showPayChooser || this.stripePaying) return
+				if (!this.showPayChooser || this.stripePaying || this.payChecking) return
 				const q = this.pendingQuestion
 				this.stripePaying = true
 				payAiFeeWithStripe('consultation', {
@@ -705,14 +785,37 @@
 					this.stripePaying = false
 				})
 			},
+			goPacks() {
+				uni.navigateTo({ url: '/pages/ai/packs?type=consultation' })
+			},
 			startSession(questions) {
-				if (this.balancePaying || this.stripePaying) return
+				if (this.balancePaying || this.stripePaying || this._creditChecking || this.payChecking) return
 				if (this.prepaidReady) {
 					this.prepaidReady = false
 					this.doStartSession(questions)
 					return
 				}
 				const fee = this.aiFeeConsultation
+				if (fee > 0 && !this.guestMode) {
+					this._creditChecking = true
+					fetchUser().then((u) => {
+						this._creditChecking = false
+						const left = readAiCredit('consultation', u)
+						const prepaid = readAiPrepaid('consultation', u)
+						this.creditConsultation = left
+						if (left > 0 || prepaid) {
+							this._creditPending = left > 0
+							this._payVia = ''
+							this.doStartSession(questions)
+							return
+						}
+						this.openPayChooser(questions, { fee, balance: getWalletBalance() })
+					}).catch(() => {
+						this._creditChecking = false
+						this.openPayChooser(questions, { fee, balance: getWalletBalance() })
+					})
+					return
+				}
 				if (fee > 0) {
 					this.openPayChooser(questions, { fee, balance: getWalletBalance() })
 					return
@@ -739,13 +842,19 @@
 					content: questions
 				})
 				this.scrollToBottom()
-				startConsultationSession({
+				const sessionPayload = {
 					content: questions,
 					pet_profile_id: this.currentPet.pet_profile_id
-				}).then(res => {
+				}
+				if (this._payVia === 'wallet') {
+					sessionPayload.pay_via = 'wallet'
+				}
+				startConsultationSession(sessionPayload).then(res => {
 					this._sessionStarting = false
 					this.balancePaying = false
 					if (res && (res.code == 807 || res.code === '807')) {
+						this._creditPending = false
+						this._payVia = ''
 						this.sessionList.pop()
 						this.isSession = '0'
 						res._questions = questions
@@ -753,18 +862,30 @@
 						return
 					}
 					if (!res || (res.code != 200 && res.code !== '200')) {
+						this._creditPending = false
+						this._payVia = ''
 						this.sessionList.pop()
 						this.isSession = '0'
 						this.promptFeeReturned()
 						return
 					}
+					if (this._creditPending) {
+						this._creditPending = false
+						this.creditConsultation = consumeCachedCredit('consultation')
+					}
+					this._payVia = ''
 					this.sessionData = {
 						...(res.data || {}),
 						sessionId: (res.data && (res.data.sessionId || res.data.session_id)) || ''
 					}
+					if (res.data && res.data.balance != null && res.data.balance !== '') {
+						setCachedUser({ ...getCachedUser(), money: res.data.balance })
+					}
 					invalidateUser()
 					this.getReason()
 				}).catch(() => {
+					this._creditPending = false
+					this._payVia = ''
 					this._sessionStarting = false
 					this.balancePaying = false
 					this.sessionList.pop()
@@ -980,13 +1101,20 @@
 				summarySession.content = content
 				generateReport({
 					session_id: this.sessionData.sessionId
-				}).then(() => {
-					this.isSession = '2'
-					this.showBack = true
+				}).then((res) => {
+					if (res && (res.code == 200 || res.code === '200')) {
+						this.isSession = '2'
+						this.showBack = true
+						this.startGetReport()
+						return
+					}
+					const via = res && res.data && res.data.refund_via
+					this.promptFeeReturned(via)
+				}).catch(() => {
+					this.promptFeeReturned('')
 				})
 				await this.typewriterEffect(summarySession, content)
 				this.showReportView = true
-				this.startGetReport()
 			},
 			stopReportPoll() {
 				if (this.reportTimer) {
@@ -1012,11 +1140,19 @@
 						this.stopReportPoll()
 					} else if (res.code === 500) {
 						this.stopReportPoll()
-						this.promptFeeReturned()
+						const via = res.data && res.data.refund_via
+						this.promptFeeReturned(via)
 					} else if (res.code === 300 || res.code === 400) {
 						if (this.reportPolls >= 24) {
 							this.stopReportPoll()
-							uni.showToast({ icon: 'none', title: this.t('报告仍在生成，可稍后在记录中查看') })
+							this.refundOnAbandon('report poll timeout').then((via) => {
+								uni.showToast({
+									icon: 'none',
+									title: via
+										? this.t('报告等待超时，费用已按原支付方式退回')
+										: this.t('报告等待超时，费用已按原支付方式退回')
+								})
+							})
 							return
 						}
 						if (!this.reportTimer) {
@@ -1028,6 +1164,27 @@
 				}).catch(() => {
 					uni.hideLoading()
 				})
+			},
+			refundOnAbandon(reason) {
+				const sid =
+					(this.sessionData && this.sessionData.sessionId) ||
+					this.sessionId ||
+					''
+				if (!sid || this._feeAbandoned) {
+					return Promise.resolve('')
+				}
+				this._feeAbandoned = true
+				return abandonFee({
+					session_id: sid,
+					reason: reason || 'abandon'
+				}).then((res) => {
+					const via = res && res.data && res.data.refund_via
+					if (via) {
+						invalidateUser()
+						fetchUser({ force: true }).catch(() => {})
+					}
+					return via || ''
+				}).catch(() => '')
 			},
 			chooseImage() {
 				uni.chooseImage({
@@ -1589,6 +1746,14 @@
 					font-size: 24rpx;
 					color: #e74c3c;
 					line-height: 1.4;
+				}
+
+				&__buy {
+					margin-top: 20rpx;
+					text-align: center;
+					font-size: 26rpx;
+					font-weight: 600;
+					color: #1eb3ff;
 				}
 
 				&__cancel {

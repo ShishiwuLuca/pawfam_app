@@ -29,9 +29,11 @@
 		takeStripeClientSecret,
 		getStripePayMeta,
 		setStripePayMeta,
-		clearStripePayMeta
+		clearStripePayMeta,
+		isAiPayMeta,
+		notifyAiPayReturn
 	} from '@/utils/pay.js'
-	import { setAiFeeCheckoutPhase, clearAiFeePendingIfAbandoned } from '@/utils/aiFeePay.js'
+	import { setAiFeeCheckoutPhase, clearAiFeePendingIfAbandoned, clearAiFeePending } from '@/utils/aiFeePay.js'
 	import i18n from '@/locale/mixin.js'
 
 	function loadStripeJs() {
@@ -76,19 +78,52 @@
 			}
 		},
 		onLoad(option) {
-			const fromQuery = (option && (option.cs || option.clientSecret)) || ''
-			this.clientSecret = fromQuery || takeStripeClientSecret()
-			const meta = getStripePayMeta()
-			this.publishKey =
-				(option && (option.pk || option.publishKey || option.publishableKey)) ||
-				meta.publishKey ||
-				config.stripePublishableKey ||
-				''
+			const meta = getStripePayMeta() || {}
 			this.orderId =
 				(option && (option.oid || option.orderId)) ||
 				meta.orderId ||
 				''
 			this.fromApp = !!(option && (option.from === 'app' || option.embed === '1'))
+			if (option && (option.biz || option.aiType)) {
+				setStripePayMeta(this.orderId, {
+					biz: option.biz || meta.biz || '',
+					aiType: option.aiType || meta.aiType || ''
+				})
+			}
+
+			// AI：3DS 回跳落本页，通知业务页后返回，不进 payResult
+			const aiBounce = !!(option && (option.aiBounce === '1' || option.aiBounce === 1))
+			const redirectFailed = option && option.redirect_status === 'failed'
+			const redirectOk = option && option.redirect_status === 'succeeded'
+			const hintFail = option && (option.hint === 'fail' || option.status === 'fail')
+			if (aiBounce || redirectOk || redirectFailed) {
+				const latest = getStripePayMeta() || {}
+				if (isAiPayMeta(latest) || aiBounce) {
+					const fail = !!(hintFail || redirectFailed)
+					if (fail) clearAiFeePending()
+					notifyAiPayReturn({
+						orderId: this.orderId || latest.orderId || '',
+						status: fail ? 'fail' : 'success',
+						biz: option.biz || latest.biz || '',
+						aiType: option.aiType || latest.aiType || ''
+					})
+					this._aiBounced = true
+					setTimeout(() => {
+						uni.navigateBack({
+							fail: () => uni.reLaunch({ url: '/pages/index/index' })
+						})
+					}, 80)
+					return
+				}
+			}
+
+			const fromQuery = (option && (option.cs || option.clientSecret)) || ''
+			this.clientSecret = fromQuery || takeStripeClientSecret()
+			this.publishKey =
+				(option && (option.pk || option.publishKey || option.publishableKey)) ||
+				meta.publishKey ||
+				config.stripePublishableKey ||
+				''
 			if (this.orderId || this.publishKey) {
 				setStripePayMeta(this.orderId, this.publishKey ? { publishKey: this.publishKey } : {})
 			}
@@ -97,10 +132,11 @@
 			this._stripe = null
 			this._elements = null
 			// 未点确认就离开：清掉未支付暂存。已提交（含 3DS 跳转）保留到验单
-			clearAiFeePendingIfAbandoned()
+			if (!this._aiBounced) clearAiFeePendingIfAbandoned()
 		},
 		onReady() {
 			// #ifdef H5
+			if (this._aiBounced) return
 			if (!this.clientSecret) {
 				uni.showToast({ icon: 'none', title: this.t('缺少支付参数') })
 				return
@@ -112,9 +148,25 @@
 			this.$refs.navbar && this.$refs.navbar.updateScroll(e.scrollTop)
 		},
 		methods: {
+			isAiBiz() {
+				return isAiPayMeta(getStripePayMeta() || {})
+			},
 			resultPath(extra = {}) {
-				const base = this.fromApp ? '/pages/mall/payBridge' : '/pages/mall/payResult'
 				const meta = getStripePayMeta() || {}
+				// AI 3DS：回到本页再 bounce，避免进 payResult
+				if (isAiPayMeta(meta)) {
+					const q = ['aiBounce=1']
+					if (this.orderId) q.push(`orderId=${encodeURIComponent(this.orderId)}`)
+					if (meta.biz) q.push(`biz=${encodeURIComponent(meta.biz)}`)
+					if (meta.aiType) q.push(`aiType=${encodeURIComponent(meta.aiType)}`)
+					Object.keys(extra).forEach((k) => {
+						if (extra[k] != null && extra[k] !== '') {
+							q.push(`${k}=${encodeURIComponent(extra[k])}`)
+						}
+					})
+					return '/pages/mall/stripePay?' + q.join('&')
+				}
+				const base = this.fromApp ? '/pages/mall/payBridge' : '/pages/mall/payResult'
 				const q = []
 				if (this.orderId) q.push(`orderId=${encodeURIComponent(this.orderId)}`)
 				const biz = meta.biz || ''
@@ -129,8 +181,56 @@
 				})
 				return base + (q.length ? `?${q.join('&')}` : '')
 			},
+			leavePay(extra = {}) {
+				const meta = getStripePayMeta() || {}
+				if (isAiPayMeta(meta)) {
+					const fail = extra.hint === 'fail' || extra.status === 'fail'
+					if (fail) clearAiFeePending()
+					notifyAiPayReturn({
+						orderId: this.orderId || meta.orderId || '',
+						status: fail ? 'fail' : 'success',
+						biz: meta.biz,
+						aiType: meta.aiType
+					})
+					uni.navigateBack({
+						fail: () => {
+							uni.redirectTo({ url: this.resultPath({ ...extra, aiBounce: '1' }) })
+						}
+					})
+					return
+				}
+				const url = this.resultPath(extra)
+				if (meta.biz === 'sitter') {
+					uni.reLaunch({ url })
+					return
+				}
+				uni.redirectTo({ url })
+			},
 			goOrders() {
+				const meta = getStripePayMeta() || {}
 				clearStripePayMeta()
+				if (isAiPayMeta(meta)) {
+					clearAiFeePending()
+					notifyAiPayReturn({
+						orderId: this.orderId || meta.orderId || '',
+						status: 'fail',
+						biz: meta.biz,
+						aiType: meta.aiType
+					})
+					uni.navigateBack({
+						fail: () => uni.reLaunch({ url: '/pages/index/index' })
+					})
+					return
+				}
+				if (meta.biz === 'sitter') {
+					uni.showToast({ icon: 'none', title: this.t('已取消支付') })
+					setTimeout(() => {
+						uni.navigateBack({
+							fail: () => uni.reLaunch({ url: '/pages/index/index' })
+						})
+					}, 400)
+					return
+				}
 				uni.redirectTo({ url: '/pages/mall/orderList' })
 			},
 			async initStripe() {
@@ -181,16 +281,12 @@
 							title: error.message || this.t('支付失败')
 						})
 						if (error.type !== 'card_error' && error.type !== 'validation_error') {
-							uni.redirectTo({
-								url: this.resultPath({ hint: 'fail', status: 'fail' })
-							})
+							this.leavePay({ hint: 'fail', status: 'fail' })
 						}
 						return
 					}
-					// 卡支付等无需跳转时，直接进桥接/结果页
-					uni.redirectTo({
-						url: this.resultPath({ status: 'success' })
-					})
+					// 卡支付等无需跳转：AI 回业务页验单，其它进结果页
+					this.leavePay({ status: 'success' })
 				} catch (e) {
 					uni.hideLoading()
 					this.paying = false

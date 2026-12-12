@@ -1,204 +1,88 @@
 <template>
-
 	<view class="addfoster">
-
 		<GlassNavbar ref="navbar" :title="pageTitle" />
 
+		<view class="review" v-if="statusView" :class="statusView.tone">
+			<text class="review__title">{{ statusView.title }}</text>
+			<text class="review__desc">{{ statusView.desc }}</text>
+		</view>
 
-
-		<view class="card">
-
-			<text class="card__tit">{{ t('轮播图') }}</text>
-
-			<view class="imgs">
-
-				<view class="imgs__item" v-for="(item, index) in banner" :key="index">
-
-					<image :src="item" mode="aspectFill" @click="preview(index)"></image>
-
-					<view class="imgs__del" @click="deleteBanner(index)">×</view>
-
-				</view>
-
-				<view class="imgs__add" v-if="banner.length < 9" @click="addImg">
-
-					<uni-icons type="plusempty" size="28" color="#A8A8A8"></uni-icons>
-
-				</view>
-
+		<view class="card avatar-card" @click="chooseAvatar">
+			<image v-if="avatar" class="avatar" :src="avatar" mode="aspectFill"></image>
+			<view v-else class="avatar avatar--empty">
+				<uni-icons type="camera" size="28" color="#1EB3FF"></uni-icons>
 			</view>
-
-		</view>
-
-
-
-		<view class="card">
-
-			<text class="card__tit">{{ t('标题') }}</text>
-
-			<input class="card__input" v-model="form.title" :placeholder="t('请输入标题')" />
-
-		</view>
-
-
-
-		<view class="card">
-
-			<text class="card__tit">{{ t('性别') }}</text>
-
-			<view class="sex">
-
-				<view class="sex__item" :class="{ active: form.sex === 1 }" @click="form.sex = 1">{{ t('男') }}</view>
-
-				<view class="sex__item" :class="{ active: form.sex === 2 }" @click="form.sex = 2">{{ t('女') }}</view>
-
-				<view class="sex__item" :class="{ active: form.sex === 3 }" @click="form.sex = 3">{{ t('不确定') }}</view>
-
+			<view class="avatar-card__main">
+				<text class="avatar-card__name">{{ t('头像') }}</text>
+				<text class="avatar-card__desc">{{ avatar ? t('点击更换头像') : t('上传头像') }}</text>
 			</view>
-
+			<uni-icons type="right" size="16" color="#A8A8A8"></uni-icons>
 		</view>
 
-
+		<view class="card">
+			<text class="card__tit">{{ t('名称') }}</text>
+			<input class="card__input" v-model="form.name" maxlength="40" :placeholder="t('请输入名称')" />
+		</view>
 
 		<view class="card">
+			<text class="card__tit">{{ t('联系方式') }}</text>
+			<input class="card__input" v-model="form.contact" maxlength="50" :placeholder="t('请输入联系方式')" />
+		</view>
 
+		<view class="card">
 			<text class="card__tit">{{ t('自我介绍') }}</text>
-
-			<textarea class="card__textarea" v-model="form.about" :placeholder="t('介绍一下自己')" maxlength="2000"></textarea>
-
+			<textarea class="card__textarea" v-model="form.about" maxlength="2000" :placeholder="t('介绍一下自己')"></textarea>
 		</view>
 
-
-
 		<view class="card">
-
-			<view class="card__head">
-
-				<text class="card__tit">{{ t('技能') }}</text>
-
-				<uni-icons type="plus" size="22" color="#1EB3FF" @click="addSkill"></uni-icons>
-
-			</view>
-
-			<view class="skill" v-for="(item, index) in skillList" :key="index">
-
-				<input class="skill__input" v-model="skillList[index]" :placeholder="t('请输入技能')" />
-
-				<view class="skill__del" @click="removeSkill(index)">×</view>
-
-			</view>
-
-		</view>
-
-
-
-		<view class="card">
-
 			<text class="card__tit">{{ t('服务类型') }}</text>
-
-
-
-			<view class="service">
-
-				<switch
-
-					color="#1EB3FF"
-
-					:checked="form.board_status == '1'"
-
-					style="transform: scale(0.8)"
-
-					@change="onServiceSwitch('board_status', 'Boarding', $event)"
-
-				/>
-
-				<view class="service__main" :class="{ active: form.board_status == '1' }" @click="openPricePop('Boarding')">
-
-					<text class="service__name">{{ t('寄宿') }}</text>
-
-					<text class="service__price" v-if="form.board_price">£{{ form.board_price }}</text>
-
-					<uni-icons type="right" size="16" color="#A8A8A8"></uni-icons>
-
-				</view>
-
+			<view class="types">
+				<view class="types__item" :class="{ active: services.walking }" @click="services.walking = !services.walking">{{ t('遛狗') }}</view>
+				<view class="types__item" :class="{ active: services.boarding }" @click="services.boarding = !services.boarding">{{ t('寄宿') }}</view>
+				<view class="types__item" :class="{ active: services.grooming }" @click="services.grooming = !services.grooming">{{ t('美容') }}</view>
 			</view>
-
-
-
-			<view class="service">
-
-				<switch
-
-					color="#1EB3FF"
-
-					:checked="form.walk_status == '1'"
-
-					style="transform: scale(0.8)"
-
-					@change="onServiceSwitch('walk_status', 'Walking', $event)"
-
-				/>
-
-				<view class="service__main" :class="{ active: form.walk_status == '1' }" @click="openPricePop('Walking')">
-
-					<text class="service__name">{{ t('遛狗') }}</text>
-
-					<text class="service__price" v-if="form.walk_price">£{{ form.walk_price }}</text>
-
-					<uni-icons type="right" size="16" color="#A8A8A8"></uni-icons>
-
-				</view>
-
-			</view>
-
-
-
-			<view class="service" v-if="isMerchant">
-
-				<switch
-
-					color="#1EB3FF"
-
-					:checked="form.wash_status == '1'"
-
-					style="transform: scale(0.8)"
-
-					@change="onServiceSwitch('wash_status', 'Wash', $event)"
-
-				/>
-
-				<view class="service__main" :class="{ active: form.wash_status == '1' }" @click="openPricePop('Wash')">
-
-					<text class="service__name">{{ t('美容') }}</text>
-
-					<text class="service__price" v-if="form.wash_price">£{{ form.wash_price }}</text>
-
-					<uni-icons type="right" size="16" color="#A8A8A8"></uni-icons>
-
-				</view>
-
-			</view>
-
 		</view>
 
-
+		<view class="card" v-if="services.walking || services.grooming || services.boarding">
+			<text class="card__tit">{{ t('定价') }}</text>
+			<view class="price" v-if="services.walking">
+				<text class="price__name">{{ t('遛狗') }}</text>
+				<text class="price__unit">£</text>
+				<input class="price__input" type="digit" v-model="prices.walking" :placeholder="t('请输入价格')" />
+				<text class="price__unit">{{ t('每次') }}</text>
+			</view>
+			<view class="price" v-if="services.grooming">
+				<text class="price__name">{{ t('美容') }}</text>
+				<text class="price__unit">£</text>
+				<input class="price__input" type="digit" v-model="prices.grooming" :placeholder="t('请输入价格')" />
+				<text class="price__unit">{{ t('每次') }}</text>
+			</view>
+			<view class="price" v-if="services.boarding">
+				<text class="price__name">{{ t('寄宿') }}</text>
+				<text class="price__unit">£</text>
+				<input class="price__input" type="digit" v-model="prices.boarding" :placeholder="t('请输入价格')" />
+				<text class="price__unit">{{ t('每小时') }}</text>
+			</view>
+			<view class="license" v-if="services.boarding" @click="chooseLicense">
+				<image v-if="license" class="license__img" :src="license" mode="aspectFill"></image>
+				<view v-else class="license__img license__img--empty">
+					<uni-icons type="camera" size="24" color="#1EB3FF"></uni-icons>
+				</view>
+				<view class="license__main">
+					<text class="license__name">{{ t('营业执照') }}</text>
+					<text class="license__desc">{{ license ? t('点击更换') : t('上传营业执照') }}</text>
+				</view>
+				<uni-icons type="right" size="16" color="#A8A8A8"></uni-icons>
+			</view>
+		</view>
 
 		<view class="card addr" @click="openMap">
-
 			<uni-icons type="location" size="18" color="#1EB3FF"></uni-icons>
-
-			<text class="addr__text" :class="{ placeholder: !form.address }">{{ form.address || t('选择服务地址') }}</text>
-
+			<text class="addr__text" :class="{ placeholder: !form.address }">{{ form.address || t('选择位置') }}</text>
 			<uni-icons type="right" size="16" color="#A8A8A8"></uni-icons>
-
 		</view>
 
-
-
-		<view class="submit" :class="{ disabled: submitting }" @click="submit">{{ t('确定') }}</view>
-
-
+		<view class="submit" :class="{ disabled: submitting }" @click="submit">{{ submitText }}</view>
 
 		<PawMapPicker
 			ref="mapPicker"
@@ -208,1153 +92,502 @@
 			:lng="form.lng"
 			@confirmAddress="onConfirmAddress"
 		/>
-
 	</view>
-
 </template>
 
-
-
 <script>
-
 	import GlassNavbar from '@/components/GlassNavbar/GlassNavbar.vue'
-
 	import PawMapPicker from '@/components/PawMapPicker/PawMapPicker.vue'
-
 	import config from '@/services/utils/config.js'
 	import { getRequestHeaders } from '@/services/utils/http.js'
-
-	import {
-
-		addSitter,
-
-		getMerchantIdentity,
-
-		sitterInfo
-
-	} from '@/services/utils/request.js'
-
+	import { addSitter, sitterInfo } from '@/services/utils/request.js'
 	import i18n from '@/locale/mixin.js'
 
-
-
-	function emptyForm() {
-
-		return {
-
-			sex: 1,
-
-			title: '',
-
-			about: '',
-
-			imgs: '',
-
-			address: '',
-
-			lng: '',
-
-			lat: '',
-
-			cat_min: '',
-
-			cat_max: '',
-
-			dog_min: '',
-
-			dog_max: '',
-
-			walk_dog_min: '',
-
-			walk_dog_max: '',
-
-			tag: '',
-
-			boarding_service: [],
-
-			boarding_date: [],
-
-			walking_service: [],
-
-			walking_date: [],
-
-			board_price: '',
-
-			walk_price: '',
-
-			wash_price: '',
-
-			wash_cat_min: '',
-
-			wash_cat_max: '',
-
-			wash_dog_min: '',
-
-			wash_dog_max: '',
-
-			wash_service: [],
-
-			wash_date: [],
-
-			board_status: '0',
-
-			wash_status: '0',
-
-			walk_status: '0'
-
-		}
-
-	}
-
-
-
 	export default {
-
 		components: { GlassNavbar, PawMapPicker },
-
 		mixins: [i18n],
-
 		data() {
-
 			return {
-
 				type: 'add',
-
-				isMerchant: false,
-
 				submitting: false,
-
-				form: emptyForm(),
-
-				banner: [],
-
-				skillList: ['口服用药经验', '老龄犬护理经验'],
-
-				boarding_date: [],
-
-				walking_date: [],
-
-				wash_date: [],
-
+				hasRecord: false,
+				auditStatus: '',
+				auditDesc: '',
+				avatar: '',
+				license: '',
+				prices: {
+					walking: '',
+					boarding: '',
+					grooming: ''
+				},
+				services: {
+					walking: false,
+					boarding: false,
+					grooming: false
+				},
+				form: {
+					name: '',
+					contact: '',
+					about: '',
+					address: '',
+					lng: '',
+					lat: ''
+				},
 				googleMapsKey: config.googleMapsKey || ''
-
 			}
-
 		},
-
 		computed: {
-
 			pageTitle() {
-
-				return this.type === 'edit' ? this.t('编辑服务') : this.t('发布服务')
-
+				if (this.statusView) return this.statusView.title
+				return this.type === 'edit' ? this.t('编辑资料') : this.t('入驻宠托师')
+			},
+			statusView() {
+				if (!this.hasRecord) return null
+				const status = Number(this.auditStatus)
+				if (status === 0) {
+					return {
+						tone: 'pending',
+						title: this.t('正在审核'),
+						desc: this.t('资料审核中，可修改后重新提交')
+					}
+				}
+				if (status === 1) {
+					return {
+						tone: 'success',
+						title: this.t('审核成功'),
+						desc: this.t('已通过审核，修改后重新提交将再次进入审核')
+					}
+				}
+				if (status === 2) {
+					const reason = String(this.auditDesc || '').trim()
+					return {
+						tone: 'fail',
+						title: this.t('审核失败'),
+						desc: reason || this.t('审核未通过，请修改资料后重新提交')
+					}
+				}
+				if (status === 3) {
+					const reason = String(this.auditDesc || '').trim()
+					return {
+						tone: 'fail',
+						title: this.t('已下架'),
+						desc: reason || this.t('已下架，请修改资料后重新提交')
+					}
+				}
+				return null
+			},
+			submitText() {
+				return this.hasRecord ? this.t('重新提交') : this.t('确定')
 			}
-
 		},
-
 		onLoad(option) {
-
 			this.type = (option && option.type) || 'add'
-
-			if (this.type === 'edit') {
-
-				this.getDetail()
-
-			} else {
-
-				this.applyCachedLocation()
-
-			}
-
+			this.getDetail()
 		},
-
-		onShow() {
-
-			this.loadMerchant()
-
-			this.syncPriceFromStorage()
-
-		},
-
-		onUnload() {
-
-			uni.removeStorageSync('BoardingFuPriceDetail')
-
-			uni.removeStorageSync('WalkingFuPriceDetail')
-
-			uni.removeStorageSync('WashFuPriceDetail')
-
-		},
-
 		onPageScroll(e) {
-
 			this.$refs.navbar && this.$refs.navbar.updateScroll(e.scrollTop)
-
 		},
-
 		methods: {
-
 			applyCachedLocation() {
-
 				const cached = uni.getStorageSync('location')
-
 				if (cached && cached.latitude && cached.longitude) {
-
 					this.form.lat = cached.latitude
-
 					this.form.lng = cached.longitude
-
 					if (cached.site) this.form.address = cached.site
-
 				}
-
 			},
-
-			loadMerchant() {
-
-				getMerchantIdentity().then((res) => {
-
-					if (res.code === 200 && res.data) {
-
-						this.isMerchant = !!res.data.isMerchant
-
-					}
-
-				}).catch(() => {})
-
-			},
-
-			mapDateList(list) {
-
-				return (list || []).map((item) => (typeof item === 'string' ? item : item.date)).filter(Boolean)
-
-			},
-
-			mapDateSelected(list) {
-
-				return this.mapDateList(list).map((date) => ({ date }))
-
-			},
-
-			mapServiceList(list) {
-
-				return (list || []).map((item) => ({
-
-					name: item.name || '',
-
-					price: item.price || ''
-
-				}))
-
-			},
-
 			getDetail() {
-
-				uni.showLoading({ title: this.t('加载中') })
-
 				sitterInfo().then((res) => {
-
-					uni.hideLoading()
-
-					if (res.code !== 200 || !res.data) {
-
-						return uni.showToast({ icon: 'none', title: res.msg || this.t('加载失败') })
-
+					const data = res && res.data
+					if (res.code !== 200 || !data || !data.uid) {
+						this.hasRecord = false
+						this.auditStatus = ''
+						this.auditDesc = ''
+						this.applyCachedLocation()
+						return
 					}
-
-					const data = res.data
-
-					this.form.sex = Number(data.sex) || 1
-
-					this.form.title = data.title || ''
-
+					this.hasRecord = true
+					this.auditStatus = this.pick(data, 'auditStatus', 'audit_status')
+					this.auditDesc = this.pick(data, 'auditDesc', 'audit_desc')
+					const imgs = data.imgs ? String(data.imgs).split(',').filter(Boolean) : []
+					this.avatar = imgs[0] || data.img || ''
+					this.form.name = data.title || data.name || ''
+					this.form.contact = data.tag || ''
 					this.form.about = data.about || ''
-
-					this.form.imgs = data.imgs || ''
-
 					this.form.address = data.address || ''
-
 					this.form.lng = data.lng || ''
-
 					this.form.lat = data.lat || ''
-
-					this.form.tag = data.tag || ''
-
-					this.form.board_status = String(data.board_status || '0')
-
-					this.form.walk_status = String(data.walk_status || '0')
-
-					this.form.wash_status = String(data.wash_status || '0')
-
-					this.banner = data.imgs ? String(data.imgs).split(',').filter(Boolean) : []
-
-					this.skillList = data.tag ? String(data.tag).split(',').filter(Boolean) : ['']
-
-
-
-					this.form.board_price = data.board_price || ''
-
-					this.form.cat_min = data.cat_min || ''
-
-					this.form.cat_max = data.cat_max || ''
-
-					this.form.dog_min = data.dog_min || ''
-
-					this.form.dog_max = data.dog_max || ''
-
-					this.form.boarding_date = this.mapDateList(data.boarding_date)
-
-					this.boarding_date = this.mapDateSelected(data.boarding_date)
-
-					this.form.boarding_service = this.mapServiceList(data.boarding_service)
-
-
-
-					this.form.walk_price = data.walk_price || ''
-
-					this.form.walk_dog_min = data.walk_dog_min || ''
-
-					this.form.walk_dog_max = data.walk_dog_max || ''
-
-					this.form.walking_date = this.mapDateList(data.walking_date)
-
-					this.walking_date = this.mapDateSelected(data.walking_date)
-
-					this.form.walking_service = this.mapServiceList(data.walking_service)
-
-
-
-					this.form.wash_price = data.wash_price || ''
-
-					this.form.wash_cat_min = data.wash_cat_min || ''
-
-					this.form.wash_cat_max = data.wash_cat_max || ''
-
-					this.form.wash_dog_min = data.wash_dog_min || ''
-
-					this.form.wash_dog_max = data.wash_dog_max || ''
-
-					this.form.wash_date = this.mapDateList(data.wash_date)
-
-					this.wash_date = this.mapDateSelected(data.wash_date)
-
-					this.form.wash_service = this.mapServiceList(data.wash_service)
-
+					this.services.walking = String(this.pick(data, 'walkStatus', 'walk_status')) === '1'
+					this.services.boarding = String(this.pick(data, 'boardStatus', 'board_status')) === '1'
+					this.services.grooming = String(this.pick(data, 'washStatus', 'wash_status')) === '1'
+					this.prices.walking = this.priceText(this.pick(data, 'walkPrice', 'walk_price'))
+					this.prices.grooming = this.priceText(this.pick(data, 'washPrice', 'wash_price'))
+					this.prices.boarding = this.priceText(this.pick(data, 'boardPrice', 'board_price'))
+					if (this.services.boarding) this.license = imgs[1] || ''
 				}).catch(() => {
-
-					uni.hideLoading()
-
-					uni.showToast({ icon: 'none', title: this.t('网络异常') })
-
+					this.applyCachedLocation()
 				})
-
 			},
-
-			syncPriceFromStorage() {
-
-				const boarding = uni.getStorageSync('BoardingFuPriceDetail')
-
-				if (boarding) {
-
-					this.form.cat_min = boarding.catKgValue?.[0] ?? ''
-
-					this.form.cat_max = boarding.catKgValue?.[1] ?? ''
-
-					this.form.dog_min = boarding.dogKgValue?.[0] ?? ''
-
-					this.form.dog_max = boarding.dogKgValue?.[1] ?? ''
-
-					this.form.boarding_service = boarding.fulist || []
-
-					this.form.boarding_date = this.mapDateList(boarding.dateList)
-
-					this.boarding_date = this.mapDateSelected(boarding.dateList)
-
-					this.form.board_price = boarding.price || ''
-
-				}
-
-				const walking = uni.getStorageSync('WalkingFuPriceDetail')
-
-				if (walking) {
-
-					this.form.walk_dog_min = walking.dogKgValue?.[0] ?? ''
-
-					this.form.walk_dog_max = walking.dogKgValue?.[1] ?? ''
-
-					this.form.walking_service = walking.fulist || []
-
-					this.form.walking_date = this.mapDateList(walking.dateList)
-
-					this.walking_date = this.mapDateSelected(walking.dateList)
-
-					this.form.walk_price = walking.price || ''
-
-				}
-
-				const wash = uni.getStorageSync('WashFuPriceDetail')
-
-				if (wash) {
-
-					this.form.wash_cat_min = wash.catKgValue?.[0] ?? ''
-
-					this.form.wash_cat_max = wash.catKgValue?.[1] ?? ''
-
-					this.form.wash_dog_min = wash.dogKgValue?.[0] ?? ''
-
-					this.form.wash_dog_max = wash.dogKgValue?.[1] ?? ''
-
-					this.form.wash_service = wash.fulist || []
-
-					this.form.wash_date = this.mapDateList(wash.dateList)
-
-					this.wash_date = this.mapDateSelected(wash.dateList)
-
-					this.form.wash_price = wash.price || ''
-
-				}
-
+			pick(data, camel, snake) {
+				if (!data) return ''
+				if (data[camel] != null && data[camel] !== '') return data[camel]
+				return data[snake] != null ? data[snake] : ''
 			},
-
-			onServiceSwitch(field, type, e) {
-
-				const on = !!(e && e.detail && e.detail.value)
-
-				this.form[field] = on ? '1' : '0'
-
-				if (on) this.openPricePop(type)
-
+			priceText(value) {
+				if (value == null || value === '' || Number(value) <= 0) return ''
+				return String(value)
 			},
-
-			openPricePop(type) {
-
-				if (type === 'Boarding') {
-
-					uni.setStorageSync('BoardingFuPriceDetail', {
-
-						type: 'Boarding',
-
-						dogKgValue: [Number(this.form.dog_min) || 0, Number(this.form.dog_max) || 0],
-
-						catKgValue: [Number(this.form.cat_min) || 0, Number(this.form.cat_max) || 0],
-
-						price: this.form.board_price,
-
-						fulist: this.form.boarding_service || [],
-
-						dateList: this.boarding_date || []
-
-					})
-
-				} else if (type === 'Walking') {
-
-					uni.setStorageSync('WalkingFuPriceDetail', {
-
-						type: 'Walking',
-
-						dogKgValue: [Number(this.form.walk_dog_min) || 0, Number(this.form.walk_dog_max) || 0],
-
-						price: this.form.walk_price,
-
-						fulist: this.form.walking_service || [],
-
-						dateList: this.walking_date || []
-
-					})
-
-				} else {
-
-					uni.setStorageSync('WashFuPriceDetail', {
-
-						type: 'Wash',
-
-						dogKgValue: [Number(this.form.wash_dog_min) || 0, Number(this.form.wash_dog_max) || 0],
-
-						catKgValue: [Number(this.form.wash_cat_min) || 0, Number(this.form.wash_cat_max) || 0],
-
-						price: this.form.wash_price,
-
-						fulist: this.form.wash_service || [],
-
-						dateList: this.wash_date || []
-
-					})
-
-				}
-
-				uni.navigateTo({
-
-					url: `/pages/doctor/fuPriceDetail?type=${type}&edit=${this.type}`
-
+			validPrice(value) {
+				const amount = String(value || '').trim()
+				return /^\d+(\.\d{1,2})?$/.test(amount) && Number(amount) > 0
+			},
+			chooseAvatar() {
+				this.pickImage((url) => {
+					this.avatar = url
 				})
-
 			},
-
-			addSkill() {
-
-				this.skillList.push('')
-
-			},
-
-			removeSkill(index) {
-
-				this.skillList.splice(index, 1)
-
-			},
-
-			deleteBanner(index) {
-
-				this.banner.splice(index, 1)
-
-			},
-
-			preview(index) {
-
-				uni.previewImage({ urls: this.banner, current: this.banner[index] })
-
-			},
-
-			openMap() {
-
-				this.$refs.mapPicker && this.$refs.mapPicker.open()
-
-			},
-
-			onConfirmAddress(res) {
-
-				this.form.lat = res && res.latlng ? res.latlng.lat : ''
-
-				this.form.lng = res && res.latlng ? res.latlng.lng : ''
-
-				this.form.address = (res && (res.name || res.formatted_address)) || ''
-
-				uni.setStorageSync('location', {
-
-					latitude: this.form.lat,
-
-					longitude: this.form.lng,
-
-					site: this.form.address
-
+			chooseLicense() {
+				this.pickImage((url) => {
+					this.license = url
 				})
-
 			},
-
-			addImg() {
-
+			pickImage(onUrl) {
 				uni.chooseImage({
-
-					count: Math.max(1, 9 - this.banner.length),
-
-					success: (chooseImageRes) => {
-
-						const paths = chooseImageRes.tempFilePaths || []
-
-						paths.forEach((item) => this.uploadFile(item))
-
+					count: 1,
+					success: (res) => {
+						const path = (res.tempFilePaths || [])[0]
+						if (path) this.uploadFile(path, onUrl)
 					}
-
 				})
-
 			},
-
-			uploadFile(filePath) {
-
+			uploadFile(filePath, onUrl) {
 				uni.showLoading({ title: this.t('上传中') })
-
 				uni.uploadFile({
-
 					url: config.baseurl + '/api/upload',
-
 					filePath,
-
 					name: 'file',
-
 					header: getRequestHeaders(),
-
 					success: (uploadFileRes) => {
-
 						uni.hideLoading()
-
 						let ret
-
 						try {
-
 							ret = JSON.parse(uploadFileRes.data)
-
 						} catch (e) {
-
 							return uni.showToast({ icon: 'none', title: this.t('上传失败') })
-
 						}
-
 						if (ret.code !== 200) {
-
 							return uni.showToast({ icon: 'none', title: ret.msg || this.t('上传失败') })
-
 						}
-
 						const url = ret.data && (ret.data.imgUrl || ret.data.url)
-
-						if (url) this.banner.push(url)
-
+						if (url && onUrl) onUrl(url)
 					},
-
 					fail: () => {
-
 						uni.hideLoading()
-
 						uni.showToast({ icon: 'none', title: this.t('上传失败') })
-
 					}
-
 				})
-
 			},
-
-			submit() {
-
-				if (this.submitting) return
-
-				const skills = this.skillList.map((s) => String(s || '').trim()).filter(Boolean)
-
-				if (!this.banner.length) {
-
-					return uni.showToast({ icon: 'none', title: this.t('请上传图片') })
-
-				}
-
-				if (!String(this.form.title || '').trim()) {
-
-					return uni.showToast({ icon: 'none', title: this.t('请输入标题') })
-
-				}
-
-				if (!this.form.lat || !this.form.lng) {
-
-					return uni.showToast({ icon: 'none', title: this.t('请选择服务地址') })
-
-				}
-
-				if (this.form.board_status != '1' && this.form.walk_status != '1' && this.form.wash_status != '1') {
-
-					return uni.showToast({ icon: 'none', title: this.t('请至少开启一种服务') })
-
-				}
-
-
-
-				const payload = { ...this.form }
-
-				payload.imgs = this.banner.join(',')
-
-				payload.tag = skills.join(',')
-
-				payload.title = String(this.form.title).trim()
-
-
-
-				if (this.isMerchant) {
-
-					payload.wash_date = Array.isArray(this.form.wash_date) ? this.form.wash_date.join(',') : ''
-
-					payload.wash_service = Array.isArray(this.form.wash_service) && this.form.wash_service.length
-
-						? JSON.stringify(this.form.wash_service)
-
-						: ''
-
-				} else {
-
-					payload.wash_date = ''
-
-					payload.wash_service = ''
-
-					payload.wash_status = '0'
-
-				}
-
-
-
-				payload.boarding_date = Array.isArray(this.form.boarding_date) ? this.form.boarding_date.join(',') : ''
-
-				payload.boarding_service = Array.isArray(this.form.boarding_service) && this.form.boarding_service.length
-
-					? JSON.stringify(this.form.boarding_service)
-
-					: ''
-
-				payload.walking_date = Array.isArray(this.form.walking_date) ? this.form.walking_date.join(',') : ''
-
-				payload.walking_service = Array.isArray(this.form.walking_service) && this.form.walking_service.length
-
-					? JSON.stringify(this.form.walking_service)
-
-					: ''
-
-
-
-				this.submitting = true
-
-				uni.showLoading({ title: this.t('提交中'), mask: true })
-
-				addSitter(payload).then((res) => {
-
-					uni.hideLoading()
-
-					this.submitting = false
-
-					if (res.code !== 200) {
-
-						return uni.showToast({ icon: 'none', title: res.msg || this.t('提交失败') })
-
-					}
-
-					uni.showToast({ icon: 'success', title: this.t('提交成功') })
-
-					setTimeout(() => uni.navigateBack(), 800)
-
-				}).catch(() => {
-
-					uni.hideLoading()
-
-					this.submitting = false
-
-					uni.showToast({ icon: 'none', title: this.t('网络异常') })
-
+			openMap() {
+				this.$refs.mapPicker && this.$refs.mapPicker.open()
+			},
+			onConfirmAddress(res) {
+				this.form.lat = res && res.latlng ? res.latlng.lat : ''
+				this.form.lng = res && res.latlng ? res.latlng.lng : ''
+				this.form.address = (res && (res.name || res.formatted_address)) || ''
+				uni.setStorageSync('location', {
+					latitude: this.form.lat,
+					longitude: this.form.lng,
+					site: this.form.address
 				})
-
+			},
+			submit() {
+				if (this.submitting) return
+				if (!this.avatar) {
+					return uni.showToast({ icon: 'none', title: this.t('请上传头像') })
+				}
+				if (!String(this.form.name || '').trim()) {
+					return uni.showToast({ icon: 'none', title: this.t('请输入名称') })
+				}
+				if (!String(this.form.contact || '').trim()) {
+					return uni.showToast({ icon: 'none', title: this.t('请填写联系方式') })
+				}
+				if (!this.services.walking && !this.services.boarding && !this.services.grooming) {
+					return uni.showToast({ icon: 'none', title: this.t('请至少开启一种服务') })
+				}
+				if (this.services.walking && !this.validPrice(this.prices.walking)) {
+					return uni.showToast({ icon: 'none', title: this.t('请填写遛狗价格') })
+				}
+				if (this.services.grooming && !this.validPrice(this.prices.grooming)) {
+					return uni.showToast({ icon: 'none', title: this.t('请填写美容价格') })
+				}
+				if (this.services.boarding && !this.validPrice(this.prices.boarding)) {
+					return uni.showToast({ icon: 'none', title: this.t('请填写寄宿价格') })
+				}
+				if (this.services.boarding && !this.license) {
+					return uni.showToast({ icon: 'none', title: this.t('请上传营业执照') })
+				}
+				if (!this.form.lat || !this.form.lng) {
+					return uni.showToast({ icon: 'none', title: this.t('请选择位置') })
+				}
+				const payload = {
+					imgs: this.services.boarding && this.license ? this.avatar + ',' + this.license : this.avatar,
+					title: String(this.form.name).trim(),
+					sex: 1,
+					about: String(this.form.about || '').trim(),
+					address: this.form.address,
+					lng: this.form.lng,
+					lat: this.form.lat,
+					tag: String(this.form.contact).trim(),
+					board_status: this.services.boarding ? '1' : '0',
+					walk_status: this.services.walking ? '1' : '0',
+					wash_status: this.services.grooming ? '1' : '0',
+					board_price: this.services.boarding ? String(this.prices.boarding).trim() : '',
+					walk_price: this.services.walking ? String(this.prices.walking).trim() : '',
+					wash_price: this.services.grooming ? String(this.prices.grooming).trim() : '',
+					cat_min: '',
+					cat_max: '',
+					dog_min: '',
+					dog_max: '',
+					walk_dog_min: '',
+					walk_dog_max: '',
+					wash_cat_min: '',
+					wash_cat_max: '',
+					wash_dog_min: '',
+					wash_dog_max: '',
+					boarding_service: '',
+					boarding_date: '',
+					walking_service: '',
+					walking_date: '',
+					wash_service: '',
+					wash_date: ''
+				}
+				this.submitting = true
+				uni.showLoading({ title: this.t('提交中'), mask: true })
+				addSitter(payload).then((res) => {
+					uni.hideLoading()
+					this.submitting = false
+					if (res.code !== 200) {
+						return uni.showToast({ icon: 'none', title: res.msg || this.t('提交失败') })
+					}
+					uni.showToast({ icon: 'success', title: this.t('已提交，等待审核') })
+					setTimeout(() => uni.navigateBack(), 800)
+				}).catch(() => {
+					uni.hideLoading()
+					this.submitting = false
+					uni.showToast({ icon: 'none', title: this.t('网络异常') })
+				})
 			}
-
 		}
-
 	}
-
 </script>
 
-
-
 <style lang="scss" scoped>
-
 	.addfoster {
-
 		min-height: 100vh;
-
 		background: $paw-bg;
-
-		padding: 8rpx $page-padding-x 80rpx;
-
+		padding: 8rpx $page-padding-x 160rpx;
 		box-sizing: border-box;
-
 	}
-
-
-
-	.card {
-
-		background: $paw-white;
-
-		border-radius: $paw-radius-xl;
-
-		box-shadow: $paw-shadow-card;
-
-		padding: 28rpx;
-
-		margin-bottom: 20rpx;
-
-
-
-		&__tit {
-
+	.review {
+		margin: 16rpx 0 20rpx;
+		padding: 24rpx 28rpx;
+		border-radius: 24rpx;
+		background: #E8F7FF;
+		&.success {
+			background: #E9F8EF;
+			.review__title { color: #1FA971; }
+		}
+		&.fail {
+			background: #FFF1F0;
+			.review__title { color: #E85D4C; }
+		}
+		&__title {
 			display: block;
-
-			font-size: 28rpx;
-
-			font-weight: 700;
-
-			color: $paw-text;
-
-			margin-bottom: 16rpx;
-
-		}
-
-
-
-		&__head {
-
-			display: flex;
-
-			align-items: center;
-
-			justify-content: space-between;
-
-			margin-bottom: 8rpx;
-
-
-
-			.card__tit {
-
-				margin-bottom: 0;
-
-			}
-
-		}
-
-
-
-		&__input {
-
-			height: 72rpx;
-
-			font-size: 28rpx;
-
-		}
-
-
-
-		&__textarea {
-
-			width: 100%;
-
-			min-height: 180rpx;
-
-			font-size: 28rpx;
-
-			line-height: 1.5;
-
-		}
-
-	}
-
-
-
-	.imgs {
-
-		display: flex;
-
-		flex-wrap: wrap;
-
-		gap: 16rpx;
-
-
-
-		&__item,
-
-		&__add {
-
-			width: 160rpx;
-
-			height: 160rpx;
-
-			border-radius: 20rpx;
-
-			overflow: hidden;
-
-			position: relative;
-
-			background: $paw-brand-tint;
-
-		}
-
-
-
-		&__item image {
-
-			width: 100%;
-
-			height: 100%;
-
-		}
-
-
-
-		&__add {
-
-			display: flex;
-
-			align-items: center;
-
-			justify-content: center;
-
-			border: 1rpx dashed rgba(30, 179, 255, 0.35);
-
-		}
-
-
-
-		&__del {
-
-			position: absolute;
-
-			top: 6rpx;
-
-			right: 6rpx;
-
-			width: 40rpx;
-
-			height: 40rpx;
-
-			line-height: 36rpx;
-
-			text-align: center;
-
-			border-radius: 50%;
-
-			background: rgba(0, 0, 0, 0.5);
-
-			color: #fff;
-
-			font-size: 28rpx;
-
-		}
-
-	}
-
-
-
-	.sex {
-
-		display: flex;
-
-		gap: 16rpx;
-
-
-
-		&__item {
-
-			min-width: 140rpx;
-
-			height: 68rpx;
-
-			line-height: 68rpx;
-
-			text-align: center;
-
-			padding: 0 24rpx;
-
-			border-radius: $paw-radius-lg;
-
-			background: $paw-brand-tint;
-
-			color: $paw-text;
-
-			font-size: 28rpx;
-
-			border: 2rpx solid transparent;
-
-
-
-			&.active {
-
-				border-color: $paw-brand;
-
-				background: rgba(30, 179, 255, 0.16);
-
-				color: $paw-brand-dark;
-
-				font-weight: 600;
-
-			}
-
-		}
-
-	}
-
-
-
-	.skill {
-
-		display: flex;
-
-		align-items: center;
-
-		gap: 12rpx;
-
-		margin-top: 12rpx;
-
-
-
-		&__input {
-
-			flex: 1;
-
-			height: 72rpx;
-
-			padding: 0 20rpx;
-
-			border-radius: 16rpx;
-
-			background: $paw-brand-tint-2;
-
-			font-size: 26rpx;
-
-		}
-
-
-
-		&__del {
-
-			width: 48rpx;
-
-			height: 48rpx;
-
-			line-height: 44rpx;
-
-			text-align: center;
-
-			border-radius: 50%;
-
-			background: rgba(0, 0, 0, 0.06);
-
-			color: #888;
-
 			font-size: 30rpx;
-
-		}
-
-	}
-
-
-
-	.service {
-
-		display: flex;
-
-		align-items: center;
-
-		gap: 8rpx;
-
-		padding: 12rpx 0;
-
-		border-bottom: 1rpx solid rgba(0, 0, 0, 0.05);
-
-
-
-		&:last-child {
-
-			border-bottom: none;
-
-		}
-
-
-
-		&__main {
-
-			flex: 1;
-
-			min-width: 0;
-
-			display: flex;
-
-			align-items: center;
-
-			gap: 12rpx;
-
-			padding: 16rpx 20rpx;
-
-			border-radius: 16rpx;
-
-			background: $paw-brand-tint-2;
-
-
-
-			&.active {
-
-				background: rgba(30, 179, 255, 0.12);
-
-			}
-
-		}
-
-
-
-		&__name {
-
-			flex: 1;
-
-			font-size: 28rpx;
-
-			font-weight: 600;
-
-			color: $paw-text;
-
-		}
-
-
-
-		&__price {
-
-			font-size: 28rpx;
-
 			font-weight: 700;
-
-			color: $paw-brand-dark;
-
+			color: $paw-brand;
 		}
-
+		&__desc {
+			display: block;
+			margin-top: 8rpx;
+			font-size: 24rpx;
+			line-height: 1.5;
+			color: $paw-text-muted;
+		}
 	}
-
-
-
-	.addr {
-
-		display: flex;
-
-		align-items: center;
-
-		gap: 12rpx;
-
-		min-height: 96rpx;
-
-
-
-		&__text {
-
-			flex: 1;
-
+	.card {
+		background: #fff;
+		border-radius: 24rpx;
+		padding: 28rpx;
+		margin-bottom: 20rpx;
+		&__tit {
+			display: block;
+			margin-bottom: 16rpx;
 			font-size: 28rpx;
-
+			font-weight: 700;
 			color: $paw-text;
-
-			overflow: hidden;
-
-			text-overflow: ellipsis;
-
-			white-space: nowrap;
-
-
-
-			&.placeholder {
-
-				color: #c0c4cc;
-
+		}
+		&__input {
+			height: 72rpx;
+			font-size: 28rpx;
+			color: $paw-text;
+		}
+		&__textarea {
+			width: 100%;
+			height: 200rpx;
+			font-size: 28rpx;
+			line-height: 1.5;
+			color: $paw-text;
+		}
+	}
+	.avatar-card {
+		display: flex;
+		align-items: center;
+		gap: 20rpx;
+		&__main {
+			flex: 1;
+			min-width: 0;
+		}
+		&__name {
+			display: block;
+			font-size: 30rpx;
+			font-weight: 700;
+			color: $paw-text;
+		}
+		&__desc {
+			display: block;
+			margin-top: 6rpx;
+			font-size: 24rpx;
+			color: $paw-text-muted;
+		}
+	}
+	.avatar {
+		width: 112rpx;
+		height: 112rpx;
+		border-radius: 50%;
+		background: #F0F9FF;
+		flex: none;
+		&--empty {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+		}
+	}
+	.price {
+		display: flex;
+		align-items: center;
+		gap: 8rpx;
+		height: 80rpx;
+		& + & {
+			border-top: 1rpx solid $paw-border;
+		}
+		&__name {
+			width: 72rpx;
+			font-size: 26rpx;
+			font-weight: 600;
+			color: $paw-text;
+		}
+		&__unit {
+			font-size: 24rpx;
+			color: $paw-text-muted;
+			flex: none;
+		}
+		&__input {
+			flex: 1;
+			min-width: 0;
+			height: 72rpx;
+			font-size: 28rpx;
+			color: $paw-text;
+		}
+	}
+	.license {
+		display: flex;
+		align-items: center;
+		gap: 16rpx;
+		margin-top: 12rpx;
+		padding-top: 20rpx;
+		border-top: 1rpx solid $paw-border;
+		&__img {
+			width: 96rpx;
+			height: 96rpx;
+			border-radius: 16rpx;
+			background: #F0F9FF;
+			flex: none;
+			&--empty {
+				display: flex;
+				align-items: center;
+				justify-content: center;
 			}
-
 		}
-
+		&__main {
+			flex: 1;
+			min-width: 0;
+		}
+		&__name {
+			display: block;
+			font-size: 28rpx;
+			font-weight: 700;
+			color: $paw-text;
+		}
+		&__desc {
+			display: block;
+			margin-top: 6rpx;
+			font-size: 24rpx;
+			color: $paw-text-muted;
+		}
 	}
-
-
-
+	.types {
+		display: flex;
+		gap: 16rpx;
+		&__item {
+			flex: 1;
+			height: 72rpx;
+			border-radius: 16rpx;
+			background: #F0F9FF;
+			border: 1rpx solid rgba(30, 179, 255, 0.18);
+			text-align: center;
+			line-height: 72rpx;
+			font-size: 26rpx;
+			font-weight: 600;
+			color: $paw-text;
+			&.active {
+				background: $paw-brand;
+				border-color: $paw-brand;
+				color: #fff;
+			}
+		}
+	}
+	.addr {
+		display: flex;
+		align-items: center;
+		gap: 12rpx;
+		&__text {
+			flex: 1;
+			min-width: 0;
+			font-size: 28rpx;
+			font-weight: 600;
+			color: $paw-text;
+			&.placeholder {
+				font-weight: 400;
+				color: $paw-text-muted;
+			}
+		}
+	}
 	.submit {
-
-		margin-top: 32rpx;
-
-		@include paw-btn-primary;
-
-		width: 100%;
-
-		border-radius: $paw-radius-pill;
-
-
-
+		position: fixed;
+		left: 32rpx;
+		right: 32rpx;
+		bottom: calc(24rpx + env(safe-area-inset-bottom));
+		height: 88rpx;
+		border-radius: 999rpx;
+		background: $paw-brand;
+		color: #fff;
+		text-align: center;
+		line-height: 88rpx;
+		font-size: 30rpx;
+		font-weight: 700;
 		&.disabled {
-
 			opacity: 0.6;
-
 		}
-
 	}
-
 </style>
-

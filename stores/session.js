@@ -1,4 +1,5 @@
 import { userInfo, getPetList } from '@/services/utils/request.js'
+import { markGuest } from '@/utils/guest.js'
 
 const USER_KEY = 'PawFam_cache_user'
 const PET_KEY = 'PawFam_cache_petlist'
@@ -129,6 +130,9 @@ export function fetchUser(options = {}) {
 		.then((res) => {
 			if (res && res.code === 200) {
 				setCachedUser(res.data || {})
+				if (res.data && res.data.isGuest != null) {
+					markGuest(Number(res.data.isGuest) === 1)
+				}
 			}
 			return getCachedUser()
 		})

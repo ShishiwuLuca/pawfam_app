@@ -133,6 +133,7 @@
 
 <script>
 	import i18n from '@/locale/mixin.js'
+	import { blockGuestAction } from '@/utils/guest.js'
 	import config from '@/services/utils/config.js'
 	import { applyActivityLikeState, persistActivityLike, isActivityJoined, persistActivityJoined } from './likes.js'
 	import { AVATARS, MEMBER_NAMES, pickAvatars, localizeActivityTime, localizeDeadlineFromTime } from './mock.js'
@@ -367,6 +368,7 @@
 					uni.navigateTo({ url: '/pages/login/login' })
 					return
 				}
+				if (blockGuestAction()) return
 				if (this.joined) {
 					uni.showToast({ icon: 'none', title: this.t('已报名') })
 					return

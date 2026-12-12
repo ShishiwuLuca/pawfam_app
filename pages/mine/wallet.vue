@@ -332,6 +332,7 @@
 				if (type === 'task') return this.t('任务收入')
 				if (type === 'task_done') return this.t('确认收货')
 				if (type === 'recharge') return this.t('充值')
+				if (type === 'admin') return this.t('平台调整')
 				return this.t('余额变动')
 			},
 			listAmountText(item) {

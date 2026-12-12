@@ -9,6 +9,11 @@ export function getReport(query) {
 	return aiRequest('/api/ai/getReport', query, 'get')
 }
 
+/** 报告超时 / 问诊中途退出：按原路退费（幂等） */
+export function abandonFee(query) {
+	return aiRequest('/api/ai/abandonFee', query, 'post')
+}
+
 export function getReportList(query) {
 	return aiRequest('/api/ai/getRecognitionList', query, 'get')
 }

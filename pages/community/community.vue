@@ -159,6 +159,7 @@
 	} from '@/services/utils/request.js'
 	import { getCachedUser } from '@/stores/session.js'
 	import i18n from '@/locale/mixin.js'
+	import { blockGuestAction } from '@/utils/guest.js'
 
 	export default {
 		components: { tabBar, CommentPopup },
@@ -284,9 +285,12 @@
 				return this.normalizeImages(item && item.images)
 			},
 			ensureLogin() {
-				if (uni.getStorageSync('PawFamToken')) return true
-				uni.navigateTo({ url: '/pages/login/login' })
-				return false
+				if (!uni.getStorageSync('PawFamToken')) {
+					uni.navigateTo({ url: '/pages/login/login' })
+					return false
+				}
+				if (blockGuestAction()) return false
+				return true
 			},
 			isOwnPost(item) {
 				const uid = (getCachedUser() || {}).uid

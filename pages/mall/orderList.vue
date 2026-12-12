@@ -76,8 +76,15 @@
 				<view class="btn" @click="getpay(item.pay_order_id)">{{ t('立即支付') }}</view>
 				<view class="btn btn--ghost" @click="confirmCancel(item.order_id)">{{ t('取消') }}</view>
 			</view>
+			<view class="actions" v-if="item.status == 1">
+				<view class="btn btn--ghost" @click="confirmRefund(item)">{{ t('退款') }}</view>
+			</view>
 			<view class="actions" v-if="item.status == 3">
+				<view class="btn btn--ghost" @click="applyAfterSale(item)">{{ t('申请售后') }}</view>
 				<view class="btn" @click="confirmEnd(item)">{{ t('确认收货') }}</view>
+			</view>
+			<view class="actions" v-if="item.status == 4">
+				<view class="btn btn--ghost" @click="applyAfterSale(item)">{{ t('申请售后') }}</view>
 			</view>
 		</view>
 
@@ -133,6 +140,8 @@
 		orderList,
 		cancelOrder,
 		endOrder,
+		refundOrder,
+		getServiceLink,
 		startPay,
 		sponsorComment
 	} from '@/services/utils/request.js'
@@ -147,9 +156,9 @@
 				tabs: [
 					{ name: '待付款', type: 0 },
 					{ name: '已支付', type: 1 },
-					{ name: '已取消', type: 2 },
 					{ name: '已发货', type: 3 },
-					{ name: '已收货', type: 4 }
+					{ name: '已收货', type: 4 },
+					{ name: '已取消', type: 2 }
 				],
 				tabindex: 0,
 				list: [],
@@ -159,11 +168,16 @@
 					content: '',
 					img: []
 				},
-				_listLoading: false
+				_listLoading: false,
+				refunding: false
 			}
 		},
 		watch: {
 			tabindex() {
+				if (this._skipTabFetch) {
+					this._skipTabFetch = false
+					return
+				}
 				this.getlist(true)
 			}
 		},
@@ -190,12 +204,14 @@
 					uni.hideLoading()
 					if (res.code !== 200) {
 						uni.showToast({ icon: 'none', title: res.msg || this.t('加载失败') })
-						return
+						return false
 					}
 					this.list = res.data || []
+					return true
 				}).catch(() => {
 					uni.hideLoading()
 					uni.showToast({ icon: 'none', title: this.t('网络异常，请重试') })
+					return false
 				}).finally(() => {
 					this._listLoading = false
 				})
@@ -230,6 +246,77 @@
 					uni.hideLoading()
 					uni.showToast({ icon: 'none', title: this.t('网络异常') })
 				})
+			},
+			confirmRefund(item) {
+				if (this.refunding) return
+				uni.showModal({
+					title: this.t('提示'),
+					content: this.t('确定退款？款项将原路退回'),
+					success: (res) => {
+						if (res.confirm) this.submitRefund(item)
+					}
+				})
+			},
+			openCancelledTab() {
+				const index = this.tabs.findIndex((tab) => tab.type === 2)
+				if (index >= 0 && index !== this.tabindex) {
+					this.list = []
+					this._skipTabFetch = true
+					this.tabindex = index
+				}
+				return this.getlist(true)
+			},
+			submitRefund(item) {
+				if (this.refunding) return
+				this.refunding = true
+				uni.showLoading({ title: this.t('处理中') })
+				refundOrder({ order_id: item.order_id }).then((res) => {
+					if (res.code !== 200) {
+						uni.hideLoading()
+						uni.showToast({ icon: 'none', title: res.msg || this.t('退款失败') })
+						return false
+					}
+					return this.openCancelledTab()
+				}).then((ok) => {
+					if (!ok) return
+					uni.hideLoading()
+					uni.showToast({ icon: 'success', title: this.t('退款已提交，款项将原路退回') })
+				}).catch(() => {
+					uni.hideLoading()
+					uni.showToast({ icon: 'none', title: this.t('网络异常') })
+				}).finally(() => {
+					this.refunding = false
+				})
+			},
+			applyAfterSale(item) {
+				const orderNo = (item.orders || []).map((row) => row.order_id).filter(Boolean).join('、') || item.order_id
+				uni.showLoading({ title: this.t('加载中'), mask: true })
+				getServiceLink().then((res) => {
+					uni.hideLoading()
+					const url = res && res.data && res.data.url ? String(res.data.url).trim() : ''
+					if (!res || res.code !== 200 || !/^https?:\/\//i.test(url)) {
+						return uni.showToast({ icon: 'none', title: this.t('客服链接未配置') })
+					}
+					if (orderNo) {
+						uni.setClipboardData({
+							data: String(orderNo),
+							showToast: false
+						})
+					}
+					this.openServiceLink(url)
+				}).catch(() => {
+					uni.hideLoading()
+					uni.showToast({ icon: 'none', title: this.t('网络异常') })
+				})
+			},
+			openServiceLink(url) {
+				// #ifdef APP-PLUS
+				plus.runtime.openURL(url)
+				// #endif
+				// #ifdef H5
+				const opened = window.open(url, '_blank')
+				if (!opened) window.location.href = url
+				// #endif
 			},
 			confirmEnd(item) {
 				uni.showModal({

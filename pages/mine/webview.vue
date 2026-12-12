@@ -12,7 +12,7 @@
 <script>
 	import i18n from '@/locale/mixin.js'
 	import config from '@/services/utils/config.js'
-	import { setStripePayMeta, getStripePayMeta, takeStripePayWebviewUrl } from '@/utils/pay.js'
+	import { setStripePayMeta, getStripePayMeta, takeStripePayWebviewUrl, handoffAiPayReturn } from '@/utils/pay.js'
 	import { openAppPayResult } from '@/utils/payBridge.js'
 
 	const ALLOWED_HOST_SUFFIXES = [
@@ -125,6 +125,10 @@
 				const orderId = (payload && payload.orderId) || meta.orderId || ''
 				const status = payload && payload.status === 'fail' ? 'fail' : 'success'
 				if (orderId) setStripePayMeta(orderId)
+				if (handoffAiPayReturn({ orderId, status })) {
+					uni.navigateBack({ fail: () => {} })
+					return
+				}
 				openAppPayResult({ orderId, status })
 			}
 		}

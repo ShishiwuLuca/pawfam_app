@@ -26,16 +26,36 @@
 
 		<view class="card" v-for="(item, index) in list" :key="item.id || index">
 			<view class="card__main" @click="goDetail(item.id)">
-				<text class="card__status">{{ currentTabName }}</text>
-				<image class="card__img" :src="item.img || '/static/logo.png'" mode="aspectFill"></image>
-				<view class="card__body">
-					<text class="card__name">{{ item.name || 'PawFam' }}</text>
-					<text class="card__desc">{{ item.desc || '' }}</text>
-					<view class="card__bottom">
-						<text class="card__price">£{{ item.amount || '0.00' }}</text>
-						<text class="card__num" v-if="item.basicNum">× {{ item.basicNum }}</text>
+				<view class="card__head">
+					<text class="card__type">{{ serviceName(item) }}</text>
+					<text class="card__status">{{ currentTabName }}</text>
+				</view>
+				<view class="identity">
+					<view class="identity__sitter">
+						<image v-if="hasSitter(item)" class="identity__avatar" :src="sitterAvatar(item)" mode="aspectFill"></image>
+						<view v-else class="identity__avatar identity__avatar--open">
+							<uni-icons type="staff" size="22" color="#1eb3ff"></uni-icons>
+						</view>
+						<view class="identity__meta">
+							<text class="identity__label" v-if="hasSitter(item)">{{ t('宠托师') }}</text>
+							<text class="identity__name">{{ sitterName(item) }}</text>
+						</view>
+					</view>
+					<view class="identity__pets" v-if="petsOf(item).length">
+						<image
+							class="identity__pet"
+							v-for="(pet, petIndex) in petsOf(item)"
+							:key="pet.id || petIndex"
+							:src="pet.img || '/static/logo.png'"
+							mode="aspectFill"
+						></image>
 					</view>
 				</view>
+				<view class="card__foot">
+					<text class="card__time">{{ timeText(item) }}</text>
+					<text class="card__price">£{{ item.amount || '0.00' }}</text>
+				</view>
+				<text class="card__desc" v-if="item.desc">{{ item.desc }}</text>
 			</view>
 
 			<view class="meta">
@@ -62,8 +82,8 @@
 			</view>
 
 			<view class="actions">
-				<view class="actions__btn ghost" v-if="item.status < 2" @click="cancelOrder(item.id)">{{ t('取消') }}</view>
-				<view class="actions__btn" v-if="item.status == 1" @click="payOrder(item.id)">{{ t('立即支付') }}</view>
+				<view class="actions__btn ghost" v-if="item.status == 7 || item.status == 8 || (item.status == 2 && beforeStart(item))" @click="refundOrder(item.id)">{{ t('结束并退款') }}</view>
+				<view class="actions__btn" v-if="item.status == 8" @click="releaseOrder(item.id)">{{ t('发布到公开') }}</view>
 				<view class="actions__btn" v-if="item.status == 6" @click="endOrder(item.id)">{{ t('确认完成') }}</view>
 				<view class="actions__btn" v-if="item.status == 4" @click="openComment(item.id)">{{ t('立即评价') }}</view>
 			</view>
@@ -102,10 +122,9 @@
 		cancelSitterOrder,
 		commentSitterOrder,
 		endSitterOrder,
-		startPay,
+		releaseSitterOrder,
 		userSitterOrderList
 	} from '@/services/utils/request.js'
-	import { launchStripePay, getPayPlatform } from '@/utils/pay.js'
 	import i18n from '@/locale/mixin.js'
 
 	export default {
@@ -114,17 +133,20 @@
 		data() {
 			return {
 				tabs: [
-					{ name: '等待中', type: 0 },
-					{ name: '待支付', type: 1 },
-					{ name: '已支付', type: 2 },
+					{ name: '待接单', type: 7 },
+					{ name: '已接单', type: 2 },
+					{ name: '已拒绝', type: 8 },
 					{ name: '待确认', type: 6 },
 					{ name: '已完成', type: 4 },
 					{ name: '已评价', type: 5 },
 					{ name: '已取消', type: 3 }
 				],
 				tabIndex: 0,
-				hasUnpaid: false,
-				hasConfirm: false,
+				tabDots: {
+					6: false,
+					7: false,
+					8: false
+				},
 				tabScrollLeft: 0,
 				page: 1,
 				list: [],
@@ -143,7 +165,12 @@
 				return name ? this.t(name) : ''
 			}
 		},
-		onLoad() {
+		onLoad(option) {
+			const status = option && option.status !== undefined && option.status !== '' ? Number(option.status) : NaN
+			if (!Number.isNaN(status)) {
+				const index = this.tabs.findIndex((item) => item.type === status)
+				if (index >= 0) this.tabIndex = index
+			}
 			this.getList()
 			this.$nextTick(() => this.centerActiveTab())
 		},
@@ -160,18 +187,20 @@
 		},
 		methods: {
 			tabHasDot(type) {
-				if (type === 1) return this.hasUnpaid
-				if (type === 6) return this.hasConfirm
-				return false
+				return !!this.tabDots[type]
+			},
+			applyTabDot(type, count) {
+				if (type !== 6 && type !== 7 && type !== 8) return
+				this.$set(this.tabDots, type, Number(count) > 0)
 			},
 			loadTabDots() {
-				const countOf = (status) => userSitterOrderList({ page: 1, size: 1, status }).then((res) => {
-					return res && res.code === 200 && res.data ? Number(res.data.count) || 0 : 0
-				}).catch(() => 0)
-				return Promise.all([countOf(1), countOf(6)]).then(([unpaid, confirm]) => {
-					this.hasUnpaid = unpaid > 0
-					this.hasConfirm = confirm > 0
+				const check = (status) => userSitterOrderList({ page: 1, size: 1, status }).then((res) => {
+					const count = res && res.code === 200 && res.data ? Number(res.data.count) || 0 : 0
+					this.applyTabDot(status, count)
+				}).catch(() => {
+					this.applyTabDot(status, 0)
 				})
+				return Promise.all([check(7), check(8), check(6)])
 			},
 			switchTab(index) {
 				if (this.tabIndex === index) return
@@ -215,12 +244,8 @@
 					}
 					this.list = (res.data && res.data.list) || []
 					const tabType = this.tabs[this.tabIndex].type
-					if (tabType === 1 || tabType === 6) {
-						const count = Number(res.data && res.data.count)
-						const hasOrders = (Number.isFinite(count) ? count : this.list.length) > 0
-						if (tabType === 1) this.hasUnpaid = hasOrders
-						if (tabType === 6) this.hasConfirm = hasOrders
-					}
+					const count = Number(res.data && res.data.count)
+					this.applyTabDot(tabType, Number.isFinite(count) ? count : this.list.length)
 					if (!this.list.length) this.noMore = true
 				}).catch(() => {
 					if (!silent) uni.hideLoading()
@@ -257,6 +282,43 @@
 					url: '/pages/mine/fuOrderDetail?id=' + id + '&type=user'
 				})
 			},
+			hasSitter(item) {
+				return Number(item.sitterId || item.sitter_id) > 0
+			},
+			sitterName(item) {
+				if (!this.hasSitter(item)) return this.t('公开接单')
+				return item.sitterTitle || item.sitter_title || this.t('宠托师')
+			},
+			sitterAvatar(item) {
+				const imgs = item.sitterImgs || item.sitter_imgs || ''
+				const first = String(imgs).split(',').map((part) => part.trim()).filter(Boolean)[0]
+				return first || '/static/logo.png'
+			},
+			serviceName(item) {
+				const type = Number(item.type)
+				if (type === 1) return this.t('寄宿')
+				if (type === 3) return this.t('美容')
+				return this.t('遛狗')
+			},
+			petsOf(item) {
+				let pets = item.petInfos || item.pet_infos
+				if (typeof pets === 'string') {
+					try {
+						pets = JSON.parse(pets)
+					} catch (e) {
+						pets = []
+					}
+				}
+				if (!Array.isArray(pets)) return []
+				return pets.map((pet) => (pet && pet.info) || pet).filter(Boolean)
+			},
+			timeText(item) {
+				const date = item.serviceDate || item.service_date || ''
+				const days = String(date).split(',').map((part) => part.trim()).filter(Boolean)
+				const range = days.length > 1 ? `${days[0]} ~ ${days[days.length - 1]}` : (days[0] || '')
+				const start = item.startsTime || item.starts_time || ''
+				return [range, start].filter(Boolean).join(' ')
+			},
 			copyText(text) {
 				if (!text) return
 				uni.setClipboardData({
@@ -264,10 +326,19 @@
 					success: () => uni.showToast({ icon: 'none', title: this.t('已复制') })
 				})
 			},
-			cancelOrder(id) {
+			refundOrder(id) {
+				this.confirmCancel(id, '结束后将全额退款')
+			},
+			beforeStart(item) {
+				const raw = item.serviceStart || item.service_start
+				if (!raw) return true
+				const stamp = new Date(String(raw).replace(/-/g, '/')).getTime()
+				return !stamp || stamp > Date.now()
+			},
+			confirmCancel(id, message) {
 				uni.showModal({
 					title: this.t('提示'),
-					content: this.t('确定取消该预约吗？'),
+					content: this.t(message),
 					success: (modalRes) => {
 						if (!modalRes.confirm) return
 						uni.showLoading({ title: this.t('处理中') })
@@ -278,6 +349,29 @@
 							}
 							uni.showToast({ icon: 'success', title: this.t('已取消') })
 							this.getList()
+							this.loadTabDots()
+						}).catch(() => {
+							uni.hideLoading()
+							uni.showToast({ icon: 'none', title: this.t('网络异常') })
+						})
+					}
+				})
+			},
+			releaseOrder(id) {
+				uni.showModal({
+					title: this.t('提示'),
+					content: this.t('发布后其他宠托师可以接单，不会再次扣款'),
+					success: (modalRes) => {
+						if (!modalRes.confirm) return
+						uni.showLoading({ title: this.t('处理中') })
+						releaseSitterOrder({ id }).then((res) => {
+							uni.hideLoading()
+							if (res.code !== 200) {
+								return uni.showToast({ icon: 'none', title: res.msg || this.t('操作失败') })
+							}
+							uni.showToast({ icon: 'success', title: this.t('已发布') })
+							this.getList(true)
+							this.loadTabDots()
 						}).catch(() => {
 							uni.hideLoading()
 							uni.showToast({ icon: 'none', title: this.t('网络异常') })
@@ -299,6 +393,7 @@
 							}
 							uni.showToast({ icon: 'success', title: this.t('已完成') })
 							this.getList()
+							this.loadTabDots()
 						}).catch(() => {
 							uni.hideLoading()
 							uni.showToast({ icon: 'none', title: this.t('网络异常') })
@@ -329,30 +424,6 @@
 					this.$refs.compop && this.$refs.compop.close()
 					uni.showToast({ icon: 'success', title: this.t('评价成功') })
 					this.getList()
-				}).catch(() => {
-					uni.hideLoading()
-					uni.showToast({ icon: 'none', title: this.t('网络异常') })
-				})
-			},
-			payOrder(orderId) {
-				uni.showLoading({ title: this.t('拉起支付') })
-				startPay({
-					type: 3,
-					order_id: orderId,
-					platform: getPayPlatform()
-				}).then((res) => {
-					uni.hideLoading()
-					if (res.code !== 200) {
-						return uni.showToast({ icon: 'none', title: res.msg || this.t('支付失败') })
-					}
-					if (res.data) {
-						launchStripePay(res.data, {
-							orderId: orderId || res.data.orderId || res.data.order_id,
-							biz: 'sitter'
-						})
-					} else {
-						uni.showToast({ icon: 'none', title: this.t('支付参数缺失') })
-					}
 				}).catch(() => {
 					uni.hideLoading()
 					uni.showToast({ icon: 'none', title: this.t('网络异常') })
@@ -417,58 +488,43 @@
 		padding: 24rpx;
 		margin-bottom: 20rpx;
 
-		&__main {
-			display: flex;
-			gap: 20rpx;
-			position: relative;
-			padding-top: 8rpx;
-		}
-
-		&__status {
-			position: absolute;
-			right: 0;
-			top: 0;
-			font-size: 22rpx;
-			color: $paw-brand-dark;
-			font-weight: 600;
-		}
-
-		&__img {
-			width: 148rpx;
-			height: 148rpx;
-			border-radius: 20rpx;
-			flex-shrink: 0;
-			background: $paw-brand-tint;
-		}
-
-		&__body {
-			flex: 1;
-			min-width: 0;
-			padding-right: 100rpx;
-		}
-
-		&__name {
-			display: block;
-			font-size: 30rpx;
-			font-weight: 700;
-			color: $paw-text;
-		}
-
-		&__desc {
-			display: block;
-			margin-top: 8rpx;
-			font-size: 24rpx;
-			color: $paw-text-secondary;
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
-		}
-
-		&__bottom {
+		&__head {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
+			gap: 16rpx;
+		}
+
+		&__type {
+			padding: 8rpx 18rpx;
+			border-radius: $paw-radius-pill;
+			background: $paw-gradient-brand;
+			color: #fff;
+			font-size: $paw-font-sm;
+			font-weight: $paw-weight-semibold;
+			line-height: 1.2;
+		}
+
+		&__status {
+			flex-shrink: 0;
+			font-size: $paw-font-sm;
+			color: $paw-text-muted;
+			font-weight: $paw-weight-semibold;
+		}
+
+		&__foot {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 16rpx;
 			margin-top: 20rpx;
+		}
+
+		&__time {
+			flex: 1;
+			min-width: 0;
+			font-size: 24rpx;
+			color: $paw-text-secondary;
 		}
 
 		&__price {
@@ -477,9 +533,91 @@
 			color: $paw-brand-dark;
 		}
 
-		&__num {
+		&__desc {
+			display: block;
+			margin-top: 12rpx;
 			font-size: 24rpx;
 			color: $paw-text-secondary;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+	}
+
+	.identity {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 16rpx;
+		margin-top: 20rpx;
+		padding: 16rpx;
+		border-radius: $paw-radius-lg;
+		background: $paw-bg;
+
+		&__sitter {
+			display: flex;
+			align-items: center;
+			gap: 16rpx;
+			flex: 1;
+			min-width: 0;
+		}
+
+		&__avatar {
+			width: 96rpx;
+			height: 96rpx;
+			border-radius: $paw-radius-md;
+			flex-shrink: 0;
+			background: $paw-white;
+			border: 2rpx solid $paw-border-brand;
+
+			&--open {
+				display: flex;
+				align-items: center;
+				justify-content: center;
+			}
+		}
+
+		&__meta {
+			flex: 1;
+			min-width: 0;
+		}
+
+		&__label {
+			display: block;
+			font-size: $paw-font-sm;
+			line-height: 1.3;
+			color: $paw-text-muted;
+		}
+
+		&__name {
+			display: block;
+			margin-top: 4rpx;
+			font-size: $paw-font-2xl;
+			line-height: 1.3;
+			font-weight: $paw-weight-bold;
+			color: $paw-text;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+
+		&__pets {
+			display: flex;
+			align-items: center;
+			flex-shrink: 0;
+		}
+
+		&__pet {
+			width: 64rpx;
+			height: 64rpx;
+			border-radius: 50%;
+			flex-shrink: 0;
+			background: $paw-brand-tint;
+			border: 3rpx solid $paw-white;
+
+			& + & {
+				margin-left: -16rpx;
+			}
 		}
 	}
 

@@ -1,9 +1,9 @@
 /**
  * AI 按次收费：余额支付 或 Stripe 全额支付（二选一，不组合）
  */
-import { startAiFeePay, checkWalletPay } from '@/services/api/mall.js'
+import { startAiFeePay, checkWalletPay, checkAiPackPay } from '@/services/api/mall.js'
 import { launchStripePay, getPayPlatform, setStripePayMeta } from '@/utils/pay.js'
-import { getCachedUser } from '@/stores/session.js'
+import { getCachedUser, setCachedUser } from '@/stores/session.js'
 import { t } from '@/locale/index.js'
 
 const PENDING_KEY = 'PawFam_ai_fee_pending'
@@ -100,7 +100,37 @@ export function getAiFeeConsultation() {
 	return readUserFee('aiFeeConsultation', 'ai_fee_consultation')
 }
 
-/** 识别费回跳后在当前页验单，最多约 12 秒 */
+/** 次数包剩余次数。没有或未登录时为 0 */
+export function readAiCredit(type, user) {
+	const u = user || getCachedUser() || {}
+	const camel = type === 'consultation' ? 'aiCreditConsultation' : 'aiCreditRecognition'
+	const snake = type === 'consultation' ? 'ai_credit_consultation' : 'ai_credit_recognition'
+	const raw = u[camel] != null && u[camel] !== '' ? u[camel] : u[snake]
+	const n = parseInt(raw, 10)
+	return Number.isFinite(n) && n > 0 ? n : 0
+}
+
+/** 是否有未核销的 Stripe AI 预付（已付待用） */
+export function readAiPrepaid(type, user) {
+	const u = user || getCachedUser() || {}
+	const camel = type === 'consultation' ? 'aiPrepaidConsultation' : 'aiPrepaidRecognition'
+	const snake = type === 'consultation' ? 'ai_prepaid_consultation' : 'ai_prepaid_recognition'
+	const raw = u[camel] != null && u[camel] !== '' ? u[camel] : u[snake]
+	return Number(raw) === 1 || raw === true || raw === '1'
+}
+
+/** 本地先减 1，避免同页连续使用仍显示旧次数 */
+export function consumeCachedCredit(type) {
+	const camel = type === 'consultation' ? 'aiCreditConsultation' : 'aiCreditRecognition'
+	const u = { ...getCachedUser() }
+	const left = readAiCredit(type, u)
+	if (left <= 0) return 0
+	u[camel] = left - 1
+	setCachedUser(u)
+	return left - 1
+}
+
+/** 识别/问诊费回跳后在当前页验单，最多约 12 秒 */
 export async function pollAiFeePaid(orderId) {
 	if (!orderId) return { verified: false, status: 'missing_order' }
 	let last = { verified: false, status: 'unknown' }
@@ -117,6 +147,33 @@ export async function pollAiFeePaid(orderId) {
 		if (i < 7) await new Promise((r) => setTimeout(r, 1500))
 	}
 	return last
+}
+
+/** 次数包回跳后在当前页验单 */
+export async function pollAiPackPaid(orderId) {
+	if (!orderId) return { verified: false, status: 'missing_order' }
+	let last = { verified: false, status: 'unknown' }
+	for (let i = 0; i < 8; i++) {
+		try {
+			const res = await checkAiPackPay({ order_id: orderId })
+			if (res && res.code === 200 && res.data && res.data.paid) {
+				return { verified: true, status: 'paid', data: res.data }
+			}
+			last = { verified: false, status: 'pending' }
+		} catch (e) {
+			last = { verified: false, status: 'error' }
+		}
+		if (i < 7) await new Promise((r) => setTimeout(r, 1500))
+	}
+	return last
+}
+
+/** 失败退费提示：按扣费通道区分文案 */
+export function aiFeeRefundHint(via) {
+	if (via === 'credit') return t('次数已退回')
+	if (via === 'prepaid') return t('费用已原路退回支付账户')
+	if (via === 'wallet') return t('资金已退回余额')
+	return t('费用已按原支付方式退回')
 }
 
 /**
@@ -167,8 +224,8 @@ export function payAiFeeWithStripe(aiType, pending = null) {
 				amount: data.amount,
 				fee: data.fee
 			})
-			launchStripePay(data, { orderId })
-			// PaymentSheet / 跳转后允许再次发起（取消场景）；成功由结果页接管
+			launchStripePay(data, { orderId, biz: 'ai_fee', aiType })
+			// PaymentSheet / 跳转后允许再次发起（取消场景）；成功由业务页内验单接管
 			stripePayInFlight = false
 			return 'launched'
 		})

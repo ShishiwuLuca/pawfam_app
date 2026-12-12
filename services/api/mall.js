@@ -53,6 +53,18 @@ export function checkWalletPay(query) {
 	return requests('/api/checkWalletPay', query, 'get')
 }
 
+export function aiPacks(query) {
+	return requests('/api/aiPacks', query, 'get')
+}
+
+export function startAiPackPay(query) {
+	return requests('/api/startAiPackPay', query, 'post')
+}
+
+export function checkAiPackPay(query) {
+	return requests('/api/checkAiPackPay', query, 'get')
+}
+
 export function orderList(query) {
 	return requests('/api/orderList', query, 'get')
 }
@@ -97,6 +109,12 @@ export function verifyMallOrderPaid(orderId) {
 }
 export function cancelOrder(query) {
 	return requests('/api/cancelOrder', query, 'post')
+}
+export function refundOrder(query) {
+	return requests('/api/refundOrder', query, 'post')
+}
+export function getServiceLink() {
+	return requests('/api/serviceLink', {}, 'get')
 }
 export function endOrder(query) {
 	return requests('/api/endOrder', query, 'post')

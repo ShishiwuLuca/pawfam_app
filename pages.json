@@ -268,10 +268,16 @@
 			}
 		},
 		{
+			"path": "pages/doctor/demand",
+			"style": {
+				"navigationStyle": "custom"
+			}
+		},
+		{
 			"path": "pages/doctor/foster",
 			"style": {
 				"navigationStyle": "custom",
-				"enablePullDownRefresh": false
+				"enablePullDownRefresh": true
 			}
 		},
 		{
@@ -349,6 +355,12 @@
 			"style": {
 				"navigationStyle": "custom"
 			}
+		},
+		{
+			"path": "pages/ai/packs",
+			"style": {
+				"navigationStyle": "custom"
+			}
 		}
 	],
 	"globalStyle": {
@@ -368,7 +380,9 @@
 			"^CountryCodePicker$": "@/components/CountryCodePicker/CountryCodePicker.vue",
 			"^PawMapPicker$": "@/components/PawMapPicker/PawMapPicker.vue",
 			"^TimePicker$": "@/components/TimePicker/TimePicker.vue",
-			"^DatePicker$": "@/components/DatePicker/DatePicker.vue"
+			"^DatePicker$": "@/components/DatePicker/DatePicker.vue",
+			"^BoardTimePicker$": "@/components/BoardTimePicker/BoardTimePicker.vue",
+			"^ServiceTimeCard$": "@/components/ServiceTimeCard/ServiceTimeCard.vue"
 		}
 	},
 	"uniIdRouter": {}

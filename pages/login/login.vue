@@ -70,7 +70,7 @@
 					<view class="Forget" @click="type='resetpwd'">{{ t('忘记密码？') }}</view>
 				</view>
 
-				<view class="inputbox" v-if="type=='setpwd' || type=='resetpwd'">
+				<view class="inputbox" v-if="type=='setpwd' || type=='resetpwd' || type=='bind'">
 					<AppInput
 						v-if="resType==1"
 						v-model="phone"
@@ -148,6 +148,10 @@
 					<view class="btn" @click="tologin()">{{ t('登录') }}</view>
 					<view class="btn btn2" @click="type='setpwd'">{{ t('立即注册') }}</view>
 				</template>
+				<template v-if="type=='bind'">
+					<view class="btn" @click="toBind()">{{ t('绑定账号') }}</view>
+					<text class="guest-note">{{ t('绑定后订单和问诊记录会保留在这个账号') }}</text>
+				</template>
 				<template v-if="type=='setpwd'">
 					<view class="btn" @click="tosetpwd()">{{ t('立即注册') }}</view>
 					<view class="btn btn2" @click="type='login'">{{ t('登录') }}</view>
@@ -167,14 +171,16 @@
 	import {
 		register,
 		login,
+		bindGuest,
 		updateLoginPwd,
 		sendMessage,
 		sendEmall
 	} from "@/services/utils/request.js"
+	import { markGuest, safeRedirect } from '@/utils/guest.js'
 	import CountryCodePicker from '@/components/CountryCodePicker/CountryCodePicker.vue'
 	import AppLoading from '@/components/AppLoading/AppLoading.vue'
 	import LanPop from '@/components/LanPop/LanPop.vue'
-	import { clearSessionCache } from '@/stores/session.js'
+	import { clearSessionCache, invalidateUser } from '@/stores/session.js'
 	import { getLanguage } from '@/locale/index.js'
 	import i18n from '@/locale/mixin.js'
 
@@ -204,17 +210,20 @@
 				ciphers: '',
 				zone: '86',
 				fromAccountSwitch: false,
+				redirect: '',
 			}
 		},
 		computed: {
 			heroTitle() {
 				if (this.type === 'setpwd') return this.t('欢迎加入')
 				if (this.type === 'resetpwd') return this.t('找回密码')
+				if (this.type === 'bind') return this.t('绑定账号')
 				return this.t('欢迎回来')
 			},
 			heroSub() {
 				if (this.type === 'setpwd') return this.t('注册 PawFam 账号')
 				if (this.type === 'resetpwd') return this.t('验证后设置新密码')
+				if (this.type === 'bind') return this.t('绑定手机或邮箱后继续使用')
 				return this.t('登录你的 PawFam')
 			},
 			// 输入密码时捂眼；失焦后睁眼
@@ -246,6 +255,10 @@
 			this.ref_code = option.refCode || ''
 			this.type = option.type || 'login'
 			this.fromAccountSwitch = option.fromAccountSwitch == 1 || option.fromAccountSwitch === '1'
+			this.redirect = safeRedirect(option.redirect)
+			if (option.mode === 'bind') {
+				this.type = uni.getStorageSync('PawFamToken') ? 'bind' : 'login'
+			}
 		},
 		onUnload() {
 			if (this.timer) {
@@ -350,16 +363,71 @@
 					if (res.code !== 200) {
 						return uni.showToast({ icon: 'none', title: res.msg || this.t('登录失败') })
 					}
-					clearSessionCache()
-					uni.setStorageSync('PawFamUID', res.data.uid)
-					uni.setStorageSync('PawFamToken', res.data.token)
-					uni.setStorageSync('isNewLogin', res.data.isNewLogin)
-					uni.setStorageSync('myUsername', res.data.huanxinAccount || (this.resType == 1 ? this.phone : this.email))
-					uni.removeStorageSync('myUserpass')
-					this.savePetUserList(res.data)
-					uni.reLaunch({
-						url: '/pages/index/index'
+					this.afterAuth(res.data, false)
+				}).catch(() => {
+					uni.hideLoading()
+					uni.showToast({ icon: 'none', title: this.t('网络异常') })
+				})
+			},
+			afterAuth(data, guest) {
+				clearSessionCache()
+				uni.setStorageSync('PawFamUID', data.uid)
+				uni.setStorageSync('PawFamToken', data.token)
+				const stillGuest = guest && data.isGuest !== false && data.isGuest !== 0 && data.isGuest !== '0'
+				markGuest(stillGuest)
+				uni.setStorageSync('isNewLogin', stillGuest ? false : data.isNewLogin)
+				uni.removeStorageSync('myUserpass')
+				if (!stillGuest && !guest) {
+					uni.setStorageSync('myUsername', data.huanxinAccount || (this.resType == 1 ? this.phone : this.email))
+					this.savePetUserList(data)
+				} else {
+					uni.removeStorageSync('myUsername')
+				}
+				const redirect = this.redirect
+				if (redirect) {
+					const pages = getCurrentPages()
+					const prev = pages.length > 1 ? pages[pages.length - 2] : null
+					const prevRoute = prev && prev.route ? '/' + prev.route : ''
+					if (prevRoute && redirect.split('?')[0] === prevRoute) {
+						uni.navigateBack()
+						return
+					}
+					uni.redirectTo({
+						url: redirect,
+						fail: () => uni.reLaunch({ url: redirect })
 					})
+					return
+				}
+				uni.reLaunch({ url: '/pages/index/index' })
+			},
+			toBind() {
+				if (!uni.getStorageSync('PawFamToken')) {
+					this.type = 'login'
+					return
+				}
+				if (!this.ensureAccount()) return
+				if (!this.phonecode) return uni.showToast({ icon: 'none', title: this.t('请输入验证码') })
+				if (!this.cipher || this.cipher.length < 6) return uni.showToast({ icon: 'none', title: this.t('密码至少 6 位') })
+				if (this.cipher != this.ciphers) return uni.showToast({ icon: 'none', title: this.t('两次密码不一致') })
+				if (!this.check) return uni.showToast({ icon: 'none', title: this.t('请勾选用户协议和隐私政策') })
+				uni.showLoading({ title: this.t('提交中'), mask: true })
+				bindGuest({
+					type: this.resType,
+					phone: this.resType == 1 ? this.phone : this.email,
+					code: this.phonecode,
+					password: this.cipher,
+					prefix: this.zone
+				}).then((res) => {
+					uni.hideLoading()
+					if (!res || res.code !== 200) {
+						return uni.showToast({ icon: 'none', title: (res && res.msg) || this.t('绑定失败') })
+					}
+					markGuest(false)
+					invalidateUser()
+					uni.showToast({ icon: 'none', title: this.t('绑定成功') })
+					setTimeout(() => {
+						uni.navigateBack({ fail: () => uni.reLaunch({ url: '/pages/mine/mine' }) })
+					}, 600)
 				}).catch(() => {
 					uni.hideLoading()
 					uni.showToast({ icon: 'none', title: this.t('网络异常') })
@@ -637,6 +705,15 @@
 			.btn2 {
 				@include paw-btn-ghost;
 				background: $paw-white;
+			}
+
+			.guest-note {
+				display: block;
+				margin-top: -12rpx;
+				text-align: center;
+				font-size: $paw-font-sm;
+				color: $paw-text-secondary;
+				line-height: 1.5;
 			}
 		}
 	}

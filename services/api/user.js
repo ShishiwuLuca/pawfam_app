@@ -10,6 +10,12 @@ export function sendEmall(query) {
 export function login(query) {
 	return requests('/api/login', query, 'post')
 }
+export function guestLogin(query) {
+	return requests('/api/login', query, 'post')
+}
+export function bindGuest(query) {
+	return requests('/api/user/bindGuest', query, 'post')
+}
 export function userInfo(query) {
 	return requests('/api/userInfo', query, 'get')
 }

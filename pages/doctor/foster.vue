@@ -1,935 +1,328 @@
 <template>
-
 	<view class="foster">
-
 		<GlassNavbar ref="navbar" :title="pageTitle" />
-
-
-
-		<view class="toolbar">
-
-			<view class="search">
-
-				<input
-
-					class="search__input"
-
-					v-model="keyword"
-
-					confirm-type="search"
-
-					:placeholder="t('搜索保姆')"
-
-					@confirm="getlist"
-
-				/>
-
-				<text class="search__btn" @click="getlist">{{ t('搜索') }}</text>
-
+		<view class="join" @click="goJoin">
+			<view class="join__main">
+				<text class="join__name">{{ t('入驻宠托师') }}</text>
+				<text class="join__desc">{{ t('填写资料，开始接单') }}</text>
 			</view>
-
-			<text class="toolbar__count">{{ t('共') }} {{ count }} {{ t('条') }}</text>
-
+			<text class="join__go">{{ t('去入驻') }}</text>
 		</view>
 
-
-
-		<view
-
-			class="card"
-
-			v-for="(item, index) in list"
-
-			:key="'m-' + (item.uid || index)"
-
-			@click="goDetail(item)"
-
-		>
-
-			<image class="card__avatar" :src="item.img || '/static/logo.png'" mode="aspectFill"></image>
-
-			<view class="card__body">
-
-				<view class="card__row">
-
-					<text class="card__name">{{ item.name || 'PawFam' }}</text>
-
-					<text class="card__score">★ {{ scoreText(item.score) }}</text>
-
+		<view class="list" v-if="list.length">
+			<view class="card" v-for="item in list" :key="item.uid" @click="openDetail(item)">
+				<image class="card__avatar" :src="avatarOf(item)" mode="aspectFill"></image>
+				<view class="card__main">
+					<view class="card__top">
+						<text class="card__name">{{ item.title || item.name || t('宠托师') }}</text>
+						<text class="card__score" v-if="scoreOf(item)">{{ scoreOf(item) }}</text>
+					</view>
+					<view class="card__price" v-if="mainPrice(item)">
+						<text class="card__service">{{ mainPrice(item).name }}</text>
+						<text class="card__amount">£{{ mainPrice(item).amount }}</text>
+						<text class="card__unit">/{{ mainPrice(item).unit }}</text>
+					</view>
+					<view class="card__tags" v-else-if="pricesOf(item).length">
+						<text class="card__tag" v-for="tag in pricesOf(item)" :key="tag.name">{{ tag.name }} £{{ tag.amount }}</text>
+					</view>
+					<text class="card__addr" v-if="item.address">{{ item.address }}</text>
 				</view>
-
-				<text class="card__desc">{{ item.title || '' }}</text>
-
-				<view class="card__meta">
-
-					<text class="card__dist">{{ item.distance != null ? item.distance + ' km' : '-' }}</text>
-
-					<text class="card__price">£{{ displayPrice(item) }}</text>
-
-				</view>
-
-				<text class="card__comments" v-if="item.commentNum">{{ item.commentNum }} {{ t('条评价') }}</text>
-
+				<uni-icons type="right" size="16" color="#C8C8C8"></uni-icons>
 			</view>
-
 		</view>
 
-
-
-		<view class="section-tit" v-if="notlist.length">{{ t('为你推荐更多服务') }}</view>
-
-		<view
-
-			class="card"
-
-			v-for="(item, index) in notlist"
-
-			:key="'n-' + (item.uid || index)"
-
-			@click="goDetail(item)"
-
-		>
-
-			<image class="card__avatar" :src="item.img || '/static/logo.png'" mode="aspectFill"></image>
-
-			<view class="card__body">
-
-				<view class="card__row">
-
-					<text class="card__name">{{ item.name || 'PawFam' }}</text>
-
-					<text class="card__score">★ {{ scoreText(item.score) }}</text>
-
-				</view>
-
-				<text class="card__desc">{{ item.title || '' }}</text>
-
-				<view class="card__meta">
-
-					<text class="card__dist">{{ item.distance != null ? item.distance + ' km' : '-' }}</text>
-
-					<text class="card__price">£{{ displayPrice(item) }}</text>
-
-				</view>
-
-			</view>
-
-		</view>
-
-
-
-		<image
-
-			class="kong"
-
-			v-if="!loading && !list.length && !notlist.length"
-
-			src="/static/image/kong.png"
-
-			mode="widthFix"
-
-		></image>
-
-
-
-		<view class="fab" @click="goPublish">
-
-			<uni-icons type="plusempty" size="28" color="#FFFFFF"></uni-icons>
-
-		</view>
-
+		<image class="kong" v-else-if="!loading" src="/static/image/kong.png" mode="widthFix"></image>
+		<text class="empty" v-if="!loading && !list.length">{{ t('暂无宠托师') }}</text>
 	</view>
-
 </template>
 
-
-
 <script>
-
 	import GlassNavbar from '@/components/GlassNavbar/GlassNavbar.vue'
-
-	import { notSitterList, sitterInfo, sitterList } from '@/services/utils/request.js'
-
+	import { notSitterList } from '@/services/utils/request.js'
 	import i18n from '@/locale/mixin.js'
 
-
-
 	export default {
-
 		components: { GlassNavbar },
-
 		mixins: [i18n],
-
 		data() {
-
 			return {
-
-				keyword: '',
-
 				task_type: 'walking',
-
-				sitterType: 2,
-
-				sitterDetail: null,
-
-				sitterUids: '',
-
-				page: 1,
-
 				list: [],
-
-				notlist: [],
-
+				page: 1,
 				count: 0,
-
 				loading: false,
-
-				noMore: false,
-
-				mySitter: null
-
+				finished: false
 			}
-
 		},
-
 		computed: {
-
 			pageTitle() {
-
-				if (this.task_type === 'boarding') return this.t('寄宿保姆')
-
-				if (this.task_type === 'grooming') return this.t('美容服务')
-
-				return this.t('遛狗保姆')
-
+				if (this.task_type === 'boarding') return this.t('寄宿')
+				if (this.task_type === 'grooming') return this.t('美容')
+				if (this.task_type === 'all') return this.t('宠托师')
+				return this.t('遛狗')
+			},
+			apiType() {
+				if (this.task_type === 'boarding') return 1
+				if (this.task_type === 'walking') return 2
+				if (this.task_type === 'grooming') return 3
+				return 0
 			}
-
 		},
-
 		onLoad(option) {
-
-			this.task_type = (option && option.type) || 'walking'
-
-			if (this.task_type === 'walking') {
-
-				this.sitterDetail = uni.getStorageSync('walkingSitterDetail') || {}
-
-				this.sitterType = 2
-
-			} else if (this.task_type === 'boarding') {
-
-				this.sitterDetail = uni.getStorageSync('boardingSitterDetail') || {}
-
-				this.sitterType = 1
-
-			} else {
-
-				this.sitterDetail = uni.getStorageSync('washSitterDetail') || {}
-
-				this.sitterType = 3
-
-			}
-
-			this.loadMySitter()
-
+			const type = option && option.type
+			this.task_type = type === 'boarding' || type === 'grooming' || type === 'all' ? type : 'walking'
 		},
-
-		onReady() {
-
-			this.ensureLocation().then(() => {
-				this.getlist()
-			})
-
-		},
-
 		onShow() {
-
-			this.loadMySitter()
-
+			this.page = 1
+			this.finished = false
+			this.getList()
 		},
-
-		onPageScroll(e) {
-
-			this.$refs.navbar && this.$refs.navbar.updateScroll(e.scrollTop)
-
+		onPullDownRefresh() {
+			this.page = 1
+			this.finished = false
+			this.getList().finally(() => uni.stopPullDownRefresh())
 		},
-
 		onReachBottom() {
-
-			this.loadMore()
-
+			if (this.loading || this.finished) return
+			this.page += 1
+			this.getList()
 		},
-
+		onPageScroll(e) {
+			this.$refs.navbar && this.$refs.navbar.updateScroll(e.scrollTop)
+		},
 		methods: {
-
-			loadMySitter() {
-
-				sitterInfo().then((res) => {
-
-					if (res.code === 200 && res.data && res.data.uid) {
-
-						this.mySitter = res.data
-
-					} else {
-
-						this.mySitter = null
-
-					}
-
-				}).catch(() => {
-
-					this.mySitter = null
-
-				})
-
-			},
-
-			goPublish() {
-
-				const mode = this.mySitter && this.mySitter.uid ? 'edit' : 'add'
-
-				uni.navigateTo({
-					url: '/pages/doctor/addfoster?type=' + mode
-				})
-
-			},
-
-			scoreText(score) {
-
-				const n = Number(score)
-
-				return Number.isFinite(n) ? n.toFixed(1) : '0.0'
-
-			},
-
-			displayPrice(item) {
-				if (!item) return '0.00'
-				const pick = (camel, snake) => {
-					const v = item[camel] != null && item[camel] !== '' ? item[camel] : item[snake]
-					if (v == null || v === '' || v === '0.00') return ''
-					return String(v)
-				}
-				if (this.task_type === 'boarding') {
-					return pick('boardPrice', 'board_price') || '0.00'
-				}
-				if (this.task_type === 'grooming') {
-					return pick('washPrice', 'wash_price') || '0.00'
-				}
-				return pick('walkPrice', 'walk_price') || '0.00'
-			},
-
-			addr() {
-
-				const d = this.sitterDetail || {}
-
-				return d.addrress || d.address || {}
-
-			},
-
-			parseCoord(v) {
-
-				const n = Number(v)
-
-				return Number.isFinite(n) ? n : NaN
-
-			},
-
-			/** 仅使用已有坐标或默认点，不主动弹系统定位权限 */
-			ensureLocation() {
-
-				const current = this.addr()
-
-				const lat = this.parseCoord(current.latitude)
-
-				const lng = this.parseCoord(current.longitude)
-
-				if (Number.isFinite(lat) && Number.isFinite(lng)) {
-
-					this.applyCoords(lat, lng, current.site || '')
-
-					return Promise.resolve()
-
-				}
-
+			getList() {
+				this.loading = true
 				const cached = uni.getStorageSync('location') || {}
-
-				const cLat = this.parseCoord(cached.latitude)
-
-				const cLng = this.parseCoord(cached.longitude)
-
-				if (Number.isFinite(cLat) && Number.isFinite(cLng)) {
-
-					this.applyCoords(cLat, cLng, cached.site || '')
-
-					return Promise.resolve()
-
-				}
-
-				this.applyCoords(51.5074, -0.1278, '')
-
-				return Promise.resolve()
-
-			},
-
-			applyCoords(lat, lng, site = '') {
-
-				const next = {
-
-					latitude: lat,
-
-					longitude: lng,
-
-					site: site || (this.addr().site || '')
-
-				}
-
-				if (!this.sitterDetail || typeof this.sitterDetail !== 'object') {
-
-					this.sitterDetail = {}
-
-				}
-
-				this.sitterDetail.addrress = { ...next }
-
-				this.sitterDetail.address = { ...next }
-
-				const key =
-
-					this.task_type === 'boarding'
-
-						? 'boardingSitterDetail'
-
-						: this.task_type === 'grooming'
-
-							? 'washSitterDetail'
-
-							: 'walkingSitterDetail'
-
-				uni.setStorageSync(key, this.sitterDetail)
-
-			},
-
-			goDetail(item) {
-
-				if (!item || !item.uid) return
-
-				uni.navigateTo({
-
-					url: `/pages/doctor/fuDetail?uid=${item.uid}&type=${this.task_type}`
-
-				})
-
-			},
-
-			coordsPayload() {
-
-				const address = this.addr()
-
-				const lat = this.parseCoord(address.latitude)
-
-				const lng = this.parseCoord(address.longitude)
-
-				return {
-
-					lat: Number.isFinite(lat) ? lat : 51.5074,
-
-					lng: Number.isFinite(lng) ? lng : -0.1278
-
-				}
-
-			},
-
-			getlist() {
-
-				this.list = []
-
-				this.notlist = []
-
-				this.count = 0
-
-				this.sitterUids = ''
-
-				this.page = 1
-
-				this.noMore = false
-
-				this.loading = true
-
-				uni.showLoading({ title: this.t('加载中') })
-
-
-
-				const { lat, lng } = this.coordsPayload()
-
-				const timeInfo = this.sitterDetail && this.sitterDetail.timeInfo
-
-				const hasFilter = !!(timeInfo || this.keyword)
-
-
-
-				const finishNot = () => {
-
-					this.getnotSitterList(true)
-
-				}
-
-
-
-				if (!hasFilter) {
-
-					finishNot()
-
-					return
-
-				}
-
-
-
-				sitterList({
-
-					page: 1,
-
-					size: 999,
-
-					type: this.sitterType,
-
-					date: timeInfo && timeInfo.data ? timeInfo.data.join(',') : '',
-
-					title: this.keyword || '',
-
-					lng,
-
-					lat
-
-				}).then((res) => {
-
-					if (res.code !== 200) {
-
-						uni.hideLoading()
-
-						this.loading = false
-
-						return uni.showToast({ icon: 'none', title: res.msg || this.t('加载失败') })
-
-					}
-
-					const data = res.data || {}
-
-					if (data.count > 0) {
-
-						this.count = data.count || 0
-
-						this.list = data.list || []
-
-						this.sitterUids = data.sitterUids || ''
-
-					} else {
-
-						this.sitterUids = ''
-
-					}
-
-					finishNot()
-
-				}).catch(() => {
-
-					uni.hideLoading()
-
-					this.loading = false
-
-					uni.showToast({ icon: 'none', title: this.t('网络异常') })
-
-				})
-
-			},
-
-			getnotSitterList(isFirst) {
-
-				const { lat, lng } = this.coordsPayload()
-
-				notSitterList({
-
+				const query = {
 					page: this.page,
-
-					size: 20,
-
-					type: this.sitterType,
-
-					sitter_uids: this.sitterUids || '',
-
-					lng,
-
-					lat
-
-				}).then((res) => {
-
-					uni.hideLoading()
-
-					this.loading = false
-
-					if (res.code !== 200) {
-
-						return uni.showToast({ icon: 'none', title: res.msg || this.t('加载失败') })
-
-					}
-
-					const data = res.data || {}
-
+					size: 10,
+					type: this.apiType,
+					lng: cached.longitude || '',
+					lat: cached.latitude || ''
+				}
+				return notSitterList(query).then((res) => {
+					const data = (res && res.data) || {}
 					const rows = data.list || []
-
-					if (isFirst) {
-
-						this.count += data.count || 0
-
-						this.notlist = rows
-
-					} else {
-
-						this.notlist = this.notlist.concat(rows)
-
-					}
-
-					if (!rows.length) this.noMore = true
-
+					this.count = Number(data.count) || 0
+					this.list = this.page === 1 ? rows : this.list.concat(rows)
+					this.finished = this.list.length >= this.count || rows.length === 0
 				}).catch(() => {
-
-					uni.hideLoading()
-
+					if (this.page > 1) this.page -= 1
+				}).finally(() => {
 					this.loading = false
-
-					uni.showToast({ icon: 'none', title: this.t('网络异常') })
-
 				})
-
 			},
-
-			loadMore() {
-
-				if (this.loading || this.noMore) return
-
-				this.loading = true
-
-				this.page += 1
-
-				uni.showLoading({ title: this.t('加载中') })
-
-				this.getnotSitterList(false)
-
+			goJoin() {
+				if (!uni.getStorageSync('PawFamToken')) {
+					uni.navigateTo({ url: '/pages/login/login' })
+					return
+				}
+				uni.navigateTo({ url: '/pages/doctor/addfoster?type=add' })
+			},
+			openDetail(item) {
+				if (!item || !item.uid) return
+				const type = this.task_type === 'all' ? 'walking' : this.task_type
+				uni.navigateTo({ url: '/pages/doctor/fuDetail?uid=' + item.uid + '&type=' + type })
+			},
+			avatarOf(item) {
+				const imgs = String((item && item.imgs) || '').split(',').filter(Boolean)
+				return imgs[0] || (item && item.img) || '/static/logo.png'
+			},
+			pick(item, camel, snake) {
+				if (!item) return ''
+				if (item[camel] != null && item[camel] !== '') return item[camel]
+				return item[snake] != null ? item[snake] : ''
+			},
+			money(value) {
+				const amount = Number(value)
+				if (!Number.isFinite(amount) || amount <= 0) return ''
+				return amount % 1 === 0 ? String(amount) : amount.toFixed(2)
+			},
+			pricesOf(item) {
+				const rows = [
+					{ on: this.pick(item, 'walkStatus', 'walk_status'), price: this.pick(item, 'walkPrice', 'walk_price'), name: this.t('遛狗'), unit: this.t('每次'), key: 'walking' },
+					{ on: this.pick(item, 'washStatus', 'wash_status'), price: this.pick(item, 'washPrice', 'wash_price'), name: this.t('美容'), unit: this.t('每次'), key: 'grooming' },
+					{ on: this.pick(item, 'boardStatus', 'board_status'), price: this.pick(item, 'boardPrice', 'board_price'), name: this.t('寄宿'), unit: this.t('每小时'), key: 'boarding' }
+				]
+				return rows.filter((row) => String(row.on) === '1' && this.money(row.price)).map((row) => ({
+					name: row.name,
+					unit: row.unit,
+					amount: this.money(row.price),
+					key: row.key
+				}))
+			},
+			mainPrice(item) {
+				const prices = this.pricesOf(item)
+				if (this.task_type === 'all') return null
+				return prices.find((row) => row.key === this.task_type) || prices[0] || null
+			},
+			scoreOf(item) {
+				const score = Number(item && item.score)
+				if (!Number.isFinite(score) || score <= 0) return ''
+				return score.toFixed(1)
 			}
-
 		}
-
 	}
-
 </script>
 
-
-
 <style lang="scss" scoped>
-
 	.foster {
-
 		min-height: 100vh;
-
 		background: $paw-bg;
-
 		padding: 8rpx $page-padding-x 48rpx;
-
 		box-sizing: border-box;
-
 	}
-
-
-
-	.toolbar {
-
-		padding: 8rpx 0 20rpx;
-
-
-
-		&__count {
-
-			display: block;
-
-			margin-top: 16rpx;
-
-			font-size: 26rpx;
-
-			color: $paw-text-secondary;
-
-		}
-
-	}
-
-
-
-	.search {
-
+	.join {
 		display: flex;
-
 		align-items: center;
-
-		height: 72rpx;
-
-		padding: 0 8rpx 0 24rpx;
-
-		border-radius: 999rpx;
-
-		background: $paw-white;
-
-		box-shadow: $paw-shadow-card;
-
-
-
-		&__input {
-
-			flex: 1;
-
-			height: 72rpx;
-
-			font-size: 26rpx;
-
-		}
-
-
-
-		&__btn {
-
-			padding: 0 24rpx;
-
-			height: 56rpx;
-
-			line-height: 56rpx;
-
-			border-radius: 999rpx;
-
-			background: $paw-gradient-brand;
-
-			color: #fff;
-
-			font-size: 24rpx;
-
-			font-weight: 600;
-
-		}
-
-	}
-
-
-
-	.section-tit {
-
-		margin: 12rpx 4rpx 20rpx;
-
-		font-size: 28rpx;
-
-		font-weight: 600;
-
-		color: $paw-text;
-
-	}
-
-
-
-	.card {
-
-		display: flex;
-
+		justify-content: space-between;
 		gap: 20rpx;
-
-		padding: 24rpx;
-
-		margin-bottom: 20rpx;
-
-		background: $paw-white;
-
-		border-radius: $paw-radius-xl;
-
-		box-shadow: $paw-shadow-card;
-
-
-
-		&__avatar {
-
-			width: 148rpx;
-
-			height: 148rpx;
-
-			border-radius: 24rpx;
-
-			flex-shrink: 0;
-
-			background: $paw-brand-tint;
-
+		margin-top: 24rpx;
+		padding: 32rpx 24rpx 32rpx 28rpx;
+		border-radius: 24rpx;
+		background: #fff;
+		&:active {
+			opacity: 0.92;
 		}
-
-
-
-		&__body {
-
-			flex: 1;
-
+		&__main {
 			min-width: 0;
-
+			flex: 1;
 		}
-
-
-
-		&__row {
-
-			display: flex;
-
-			align-items: center;
-
-			justify-content: space-between;
-
-			gap: 12rpx;
-
-		}
-
-
-
 		&__name {
-
-			font-size: 30rpx;
-
+			display: block;
+			font-size: 32rpx;
 			font-weight: 700;
-
 			color: $paw-text;
-
-			overflow: hidden;
-
-			text-overflow: ellipsis;
-
-			white-space: nowrap;
-
+			line-height: 1.3;
 		}
-
-
-
-		&__score {
-
-			font-size: 24rpx;
-
-			color: $paw-brand-dark;
-
-			flex-shrink: 0;
-
-		}
-
-
-
 		&__desc {
-
 			display: block;
-
 			margin-top: 8rpx;
-
 			font-size: 24rpx;
-
-			color: $paw-text-secondary;
-
-			overflow: hidden;
-
-			text-overflow: ellipsis;
-
-			white-space: nowrap;
-
+			color: $paw-text-muted;
+			line-height: 1.4;
 		}
-
-
-
-		&__meta {
-
-			display: flex;
-
-			align-items: center;
-
-			justify-content: space-between;
-
-			margin-top: 16rpx;
-
-		}
-
-
-
-		&__dist {
-
-			font-size: 24rpx;
-
-			color: $paw-text-secondary;
-
-		}
-
-
-
-		&__price {
-
-			font-size: 30rpx;
-
-			font-weight: 700;
-
-			color: $paw-brand-dark;
-
-		}
-
-
-
-		&__comments {
-
-			display: block;
-
-			margin-top: 8rpx;
-
+		&__go {
+			flex: none;
+			height: 56rpx;
+			padding: 0 22rpx;
+			border-radius: 999rpx;
+			background: $paw-brand;
+			color: #fff;
 			font-size: 22rpx;
-
-			color: #b0b0b0;
-
+			font-weight: 700;
+			line-height: 56rpx;
 		}
-
 	}
-
-
-
-	.kong {
-
-		width: 360rpx;
-
-		margin: 120rpx auto 0;
-
-		display: block;
-
+	.list {
+		margin-top: 20rpx;
 	}
-
-
-
-	.fab {
-
-		position: fixed;
-
-		right: 40rpx;
-
-		bottom: calc(48rpx + env(safe-area-inset-bottom));
-
-		width: 100rpx;
-
-		height: 100rpx;
-
-		border-radius: 50%;
-
+	.card {
 		display: flex;
-
 		align-items: center;
-
-		justify-content: center;
-
-		background: $paw-gradient-brand;
-
-		box-shadow: 0 12rpx 28rpx rgba(30, 179, 255, 0.35);
-
-		z-index: 30;
-
+		gap: 20rpx;
+		margin-bottom: 20rpx;
+		padding: 24rpx;
+		border-radius: 24rpx;
+		background: #fff;
+		&:active {
+			opacity: 0.92;
+		}
+		&__avatar {
+			width: 120rpx;
+			height: 120rpx;
+			border-radius: 28rpx;
+			background: #f0f9ff;
+			flex: none;
+		}
+		&__main {
+			flex: 1;
+			min-width: 0;
+		}
+		&__top {
+			display: flex;
+			align-items: center;
+			gap: 12rpx;
+		}
+		&__name {
+			min-width: 0;
+			max-width: 100%;
+			font-size: 32rpx;
+			font-weight: 700;
+			color: $paw-text;
+			overflow: hidden;
+			white-space: nowrap;
+			text-overflow: ellipsis;
+		}
+		&__score {
+			flex: none;
+			height: 36rpx;
+			padding: 0 12rpx;
+			border-radius: 999rpx;
+			background: #fff6e8;
+			color: #f5a623;
+			font-size: 22rpx;
+			font-weight: 700;
+			line-height: 36rpx;
+		}
+		&__score::before {
+			content: '★ ';
+		}
+		&__price {
+			display: flex;
+			align-items: baseline;
+			gap: 8rpx;
+			margin-top: 10rpx;
+		}
+		&__service {
+			font-size: 24rpx;
+			font-weight: 600;
+			color: $paw-text;
+		}
+		&__amount {
+			font-size: 30rpx;
+			font-weight: 700;
+			color: $paw-brand;
+		}
+		&__unit {
+			font-size: 22rpx;
+			color: $paw-text-muted;
+		}
+		&__tags {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 8rpx;
+			margin-top: 12rpx;
+		}
+		&__tag {
+			padding: 4rpx 14rpx;
+			border-radius: 999rpx;
+			background: #f0f9ff;
+			color: $paw-brand;
+			font-size: 22rpx;
+			font-weight: 600;
+		}
+		&__addr {
+			display: block;
+			margin-top: 10rpx;
+			overflow: hidden;
+			color: $paw-text-muted;
+			font-size: 22rpx;
+			white-space: nowrap;
+			text-overflow: ellipsis;
+		}
 	}
-
+	.kong {
+		width: 360rpx;
+		margin: 80rpx auto 0;
+		display: block;
+	}
+	.empty {
+		display: block;
+		margin-top: 16rpx;
+		text-align: center;
+		color: $paw-text-muted;
+		font-size: 26rpx;
+	}
 </style>
-

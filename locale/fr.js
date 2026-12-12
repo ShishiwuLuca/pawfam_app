@@ -13,6 +13,7 @@ export default {
 	'PawFam 用户': 'Utilisateur PawFam',
 
 	'赞过': 'Aimés',
+	'赞过的文章': 'Publications aimées',
 
 	'关注': 'Abonnements',
 
@@ -383,6 +384,30 @@ export default {
 	'报告生成失败，费用已退回': 'Rapport échoué. Les frais ont été recrédités',
 	'报告生成失败，资金已退回余额': 'Échec du rapport. Le montant a été recrédité sur le solde',
 	'报告仍在生成，可稍后在记录中查看': 'Le rapport est encore en cours. Consultez vos dossiers plus tard',
+	'报告等待超时，费用已按原支付方式退回': 'Délai dépassé. Les frais ont été remboursés via le moyen de paiement d’origine',
+	'次数已退回': 'Utilisation rétablie',
+	'费用已原路退回支付账户': 'Frais remboursés sur le compte de paiement',
+	'资金已退回余额': 'Montant recrédité sur le solde',
+	'费用已按原支付方式退回': 'Frais remboursés via le moyen de paiement d’origine',
+	'Stripe最低收款为£0.30，不足部分按£0.30收取': 'Minimum Stripe £0.30 ; en dessous, £0.30 sont prélevés',
+	'支付处理中': 'Paiement en cours',
+	'拉起支付': 'Ouverture du paiement',
+	'支付发起失败': 'Impossible de démarrer le paiement',
+	'缺少支付参数': 'Paramètres de paiement manquants',
+	'正在确认支付结果': 'Confirmation du paiement',
+	'支付失败': 'Paiement échoué',
+	'请选择支付方式': 'Choisissez un mode de paiement',
+	'请先完成支付': 'Veuillez d’abord payer',
+	'本次费用': 'Frais',
+	'当前余额': 'Solde',
+	'剩余次数': 'Utilisations restantes',
+	'余额支付': 'Payer avec le solde',
+	'Stripe支付': 'Payer avec Stripe',
+	'购买次数包': 'Acheter un forfait',
+	'余额不足，请使用 Stripe 支付': 'Solde insuffisant — payez avec Stripe',
+	'支付失败，请重试': 'Paiement échoué. Réessayez',
+	'支付尚未确认，请稍后重试': 'Paiement non confirmé. Réessayez plus tard',
+	'次数已到账': 'Utilisations ajoutées',
 	'支付成功，请重新描述问题，本次不会重复扣费': 'Paiement réussi. Décrivez à nouveau le problème, sans nouveau frais',
 	'用户信息加载失败，请重试': 'Impossible de charger le compte. Réessayez',
 
@@ -658,6 +683,158 @@ export default {
 
 	'遛狗保姆': 'Pet sitters — promenade',
 
+	'发布需求': 'Publier une demande',
+
+	'填写服务需求，等待宠托师接单': 'Décrivez le besoin. Un pet sitter peut l’accepter.',
+
+	'宠托师': 'Pet sitters',
+	'公开接单': 'Demande publique',
+	'订单号': 'N° de commande',
+	'下单时间': 'Commandé',
+	'支付时间': 'Payé',
+	'完成时间': 'Terminé',
+	'评价时间': 'Évalué',
+	'基础费用': 'Tarif de base',
+	'费用': 'Frais',
+	'暂无附加服务': 'Aucune option',
+	'订单信息': 'Commande',
+	'增值服务': 'Options',
+	'时长': 'Durée',
+	'数量': 'Quantité',
+	'参考体重': 'Poids de référence',
+
+	'入驻宠托师': 'Devenir pet sitter',
+
+	'头像': 'Photo',
+
+	'上传头像': 'Ajouter une photo',
+
+	'点击更换头像': 'Appuyer pour changer',
+
+	'请上传头像': 'Veuillez ajouter une photo',
+
+	'名称': 'Nom',
+
+	'请输入名称': 'Saisissez un nom',
+
+	'编辑资料': 'Modifier le profil',
+
+	'定价': 'Tarifs',
+
+	'每次': '/ visite',
+
+	'每小时': '/ heure',
+
+	'小时': 'heures',
+
+	'已选': 'Sélectionné',
+
+	'请输入价格': 'Saisissez un prix',
+
+	'请填写遛狗价格': 'Indiquez le prix de la promenade',
+
+	'请填写美容价格': 'Indiquez le prix du toilettage',
+
+	'请填写寄宿价格': 'Indiquez le prix de la pension',
+
+	'营业执照': 'Licence commerciale',
+
+	'上传营业执照': 'Ajouter la licence',
+
+	'请上传营业执照': 'Veuillez ajouter la licence',
+
+	'点击更换': 'Appuyer pour changer',
+
+	'已提交，等待审核': 'Envoyé. En attente de validation',
+
+	'正在审核': 'En cours de validation',
+
+	'资料审核中，可修改后重新提交': 'Profil en cours de validation. Vous pouvez le modifier et le renvoyer',
+
+	'审核成功': 'Validé',
+
+	'已通过审核，修改后重新提交将再次进入审核': 'Validé. Une nouvelle soumission repart en validation',
+
+	'审核失败': 'Refusé',
+
+	'已下架': 'Retiré',
+
+	'已下架，请修改资料后重新提交': 'Retiré. Modifiez votre profil puis renvoyez-le',
+
+	'审核未通过，请修改资料后重新提交': 'Refusé. Modifiez votre profil puis renvoyez-le',
+
+	'重新提交': 'Renvoyer',
+
+	'填写资料，开始接单': 'Complétez votre profil et acceptez des demandes',
+
+	'去入驻': 'Rejoindre',
+
+	'暂无宠托师': 'Aucun pet sitter',
+
+	'从列表选择想要的宠托师服务': 'Choisir un pet sitter et son service',
+
+	'去发布': 'Publier',
+
+	'去选择': 'Voir',
+
+	'需求说明': 'Détail de la demande',
+
+	'备注需求': 'Remarques',
+
+	'说说时间、宠物情况和希望的服务': 'Horaire, animal et service souhaité',
+
+	'请选择宠物': 'Veuillez choisir un animal',
+
+	'选择下单方式': 'Choisir comment réserver',
+
+	'服务时间（支持多选）': 'Horaires (plusieurs choix)',
+
+	'服务时间': 'Horaire',
+
+	'时间范围': 'Période',
+
+	'开始日期': 'Date de début',
+
+	'结束日期': 'Date de fin',
+
+	'请选择时间范围': 'Veuillez choisir une période',
+
+	'请选择服务时间': 'Veuillez choisir l’horaire',
+
+	'结束时间需晚于开始时间': 'La fin doit être après le début',
+
+	'请选择上门时间': 'Veuillez choisir une heure',
+
+	'联系方式': 'Contact',
+
+	'请输入联系方式': 'Saisissez un moyen de contact',
+
+	'请填写联系方式': 'Veuillez saisir un moyen de contact',
+
+	'报价': 'Votre prix',
+
+	'请输入报价': 'Saisissez un prix',
+
+	'请选择该天上门时间': 'Choisir l’heure de visite pour ce jour',
+
+	'全天均可': 'Toute la journée',
+
+	'已选上门': 'Visites choisies',
+
+	'周日': 'Dim',
+
+	'周一': 'Lun',
+
+	'周二': 'Mar',
+
+	'周三': 'Mer',
+
+	'周四': 'Jeu',
+
+	'周五': 'Ven',
+
+	'周六': 'Sam',
+
 	'搜索保姆': 'Rechercher un pet sitter',
 
 	'搜索': 'Rechercher',
@@ -673,6 +850,8 @@ export default {
 	'网络异常': 'Erreur réseau',
 
 	'保姆详情': 'Profil du pet sitter',
+
+	'宠托师详情': 'Profil du pet sitter',
 
 	'信息': 'Infos',
 
@@ -697,6 +876,12 @@ export default {
 	'暂无服务': 'Aucun service disponible',
 
 	'立即预约': 'Réserver',
+
+	'填写预约信息': 'Renseignez la réservation',
+
+	'已提交预约，等待宠托师接单': 'Réservation envoyée. En attente du pet-sitter',
+
+	'最多可选择16天': '16 jours maximum',
 
 	'日程': 'Planning',
 
@@ -725,6 +910,7 @@ export default {
 	'请输入手机号': 'Saisissez votre numéro',
 
 	'备注信息（可选）': 'Notes (facultatif)',
+	'备注信息': 'Notes',
 
 	'服务地址': 'Adresse du service',
 
@@ -992,6 +1178,8 @@ export default {
 
 	'立即购买': 'Acheter',
 
+	'加入购物车': 'Ajouter au panier',
+
 	'库存': 'Stock',
 
 	'请选择收货地址': 'Choisir l’adresse de livraison',
@@ -1044,6 +1232,8 @@ export default {
 
 	'商品金额': 'Sous-total',
 
+	'商家': 'Vendeur',
+
 	'确认支付': 'Confirmer le paiement',
 
 	'满': 'Dès',
@@ -1061,6 +1251,22 @@ export default {
 	'待付款': 'À payer',
 
 	'等待中': 'En attente',
+	'待接单': 'En attente d’un pet-sitter',
+	'已接单': 'Acceptée',
+	'已拒绝': 'Refusée',
+	'宠托师已拒绝': 'Refusée',
+	'结束并退款': 'Clôturer et rembourser',
+	'发布到公开': 'Publier ouvertement',
+	'接单大厅': 'Hall des demandes',
+	'抢单': 'Prendre la demande',
+	'抢单成功': 'Demande prise',
+	'不能接自己的需求': 'Vous ne pouvez pas prendre votre propre demande',
+	'不能预约自己': 'Vous ne pouvez pas vous réserver vous-même',
+	'该宠托师暂不可预约': 'Ce pet-sitter n’est pas disponible',
+	'结束后将全额退款': 'La clôture rembourse le montant intégral',
+	'发布后其他宠托师可以接单，不会再次扣款': 'D’autres pet-sitters peuvent la prendre. Aucun nouveau débit',
+	'已发布': 'Publié',
+	'支付成功': 'Paiement réussi',
 
 	'待支付': 'À régler',
 
@@ -1124,6 +1330,22 @@ export default {
 
 	'已确认收货': 'Réception confirmée',
 
+	'退款': 'Remboursement',
+
+	'确定退款？款项将原路退回': 'Rembourser cette commande ? Le paiement revient sur le moyen d’origine.',
+
+	'退款失败': 'Échec du remboursement',
+
+	'退款已提交，款项将原路退回': 'Remboursement envoyé. Il revient sur le moyen de paiement d’origine.',
+
+	'申请售后': 'Demander une assistance',
+
+	'客服链接未配置': 'Lien du support non configuré',
+
+	'将联系平台客服处理该订单': 'Le support traitera cette commande',
+
+	'联系客服': 'Contacter le support',
+
 	'请填写评价内容': 'Ajoutez un avis ou des photos',
 
 	'评价成功': 'Avis publié',
@@ -1177,6 +1399,7 @@ export default {
 	'订单已提交，可在商城订单中查看': 'Commande envoyée. Consultez-la dans les commandes boutique.',
 
 	'订单已提交，可在任务委托中查看': 'Commande envoyée. Consultez-la dans les réservations.',
+	'支付成功，可在待接单中查看': 'Paiement reçu. La réservation attend un pet-sitter.',
 
 	'请返回订单列表重新支付': 'Retournez aux commandes pour payer à nouveau',
 
@@ -1330,6 +1553,7 @@ export default {
 	'AI问诊': 'Consultation IA',
 	'费用退回': 'Remboursement',
 	'余额变动': 'Mouvement de solde',
+	'平台调整': 'Ajustement de la plateforme',
 
 	'提现手续费': 'Frais de retrait',
 
@@ -1442,6 +1666,42 @@ export default {
 	'本次问诊将扣除': 'Cette consultation coûtera',
 
 	'本次问诊费用': 'Frais de consultation',
+
+	'购买次数': 'Acheter des utilisations',
+
+	'剩余次数': 'Utilisations restantes',
+
+	'次数包': 'Packs d\'utilisations',
+
+	'选择套餐': 'Choisir un pack',
+
+	'问诊次数': 'Utilisations de consultation',
+
+	'识别次数': 'Utilisations de reconnaissance',
+
+	'购买次数包': 'Acheter un pack',
+
+	'暂无在售套餐': 'Aucun pack en vente',
+
+	'次数已到账': 'Utilisations ajoutées',
+
+	'查看次数': 'Voir les utilisations',
+
+	'请先登录账号后再购买次数': 'Connectez-vous avant d\'acheter des utilisations',
+
+	'识别次数用于品种、情绪和健康识别': 'Les utilisations de reconnaissance couvrent la race, l\'émotion et la santé',
+
+	'问诊次数仅用于 AI 问诊': 'Les utilisations de consultation servent uniquement à la consultation IA',
+
+	'支付成功，次数已到账': 'Paiement réussi. Les utilisations ont été ajoutées',
+
+	'次可用': 'utilisations',
+
+	'每次': 'chacune',
+
+	'免费领取': 'Obtenir',
+
+	'识别': 'Reconnaissance',
 
 	'发起问诊失败': 'Échec du démarrage',
 
@@ -1895,6 +2155,21 @@ export default {
 	'坐标无效': 'Coordonnées invalides',
 	'地图加载失败': 'Échec du chargement de la carte',
 	'地图服务异常': 'Erreur du service Maps',
-	'地图选点': 'Point sur la carte'
+	'地图选点': 'Point sur la carte',
+
+	'游客继续': 'Continuer en invité',
+	'游客需先支付后才能使用 AI 和购物': 'Les invités paient avant l’IA ou la boutique',
+	'绑定账号': 'Lier un compte',
+	'绑定后订单和问诊记录会保留在这个账号': 'Commandes et dossiers IA restent sur ce compte',
+	'绑定手机或邮箱后继续使用': 'Ajoutez un téléphone ou un e-mail pour continuer',
+	'密码至少 6 位': 'Mot de passe : 6 caractères minimum',
+	'绑定失败': 'Liaison impossible',
+	'绑定成功': 'Compte lié',
+	'请先完成支付': 'Payez d’abord',
+	'游客 · 点击绑定账号': 'Invité · appuyez pour lier un compte',
+	'当前是游客，绑定账号后可使用更多功能': 'Vous êtes invité. Liez un compte pour accéder à plus de fonctions',
+	'该功能需要绑定手机或邮箱': 'Cette fonction nécessite un téléphone ou un e-mail',
+	'去绑定': 'Lier le compte',
+	'请选择身份': 'Choisissez comment continuer'
 
 }

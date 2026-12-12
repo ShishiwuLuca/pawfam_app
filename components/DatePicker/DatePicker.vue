@@ -6,11 +6,11 @@
 		<slot v-else />
 
 		<uni-popup ref="popup" type="bottom" :safe-area="false" :is-mask-click="true" @change="onPopupChange">
-			<view class="dp__sheet">
+			<view class="dp__sheet" @click.stop>
 				<view class="dp__bar">
-					<text class="dp__action" @click="close">{{ t('取消') }}</text>
+					<text class="dp__action" @click.stop="close">{{ t('取消') }}</text>
 					<text class="dp__title">{{ displayTitle }}</text>
-					<text class="dp__action dp__action--ok" @click="confirm">{{ t('确定') }}</text>
+					<text class="dp__action dp__action--ok" @click.stop="confirm">{{ t('确定') }}</text>
 				</view>
 				<view class="dp__heads">
 					<text class="dp__head">{{ t('年') }}</text>
@@ -108,6 +108,7 @@
 				days: [],
 				indexes: [0, 0, 0],
 				visible: false,
+				suppressOpenUntil: 0,
 				itemStyle: 'height: 44px; line-height: 44px; text-align: center; font-size: 20px; color: #1A2B3A; box-sizing: border-box;'
 			}
 		},
@@ -180,16 +181,27 @@
 				const parsed = parseYmd(this.modelValue) || this.endParts
 				this.partsToIndexes(parsed)
 			},
+			armSuppress() {
+				// iOS 关闭弹层后，同一次点击会穿透到下方输入框并再次 open
+				this.suppressOpenUntil = Date.now() + 500
+			},
 			open() {
+				if (Date.now() < this.suppressOpenUntil) return
 				this.syncFromValue()
 				this.$refs.popup && this.$refs.popup.open()
 			},
 			close() {
+				this.armSuppress()
 				this.$refs.popup && this.$refs.popup.close()
 			},
 			onPopupChange(e) {
-				this.visible = !!(e && e.show)
-				if (this.visible) this.syncFromValue()
+				const show = !!(e && e.show)
+				this.visible = show
+				if (show) {
+					this.syncFromValue()
+					return
+				}
+				this.armSuppress()
 			},
 			onChange(e) {
 				const next = (e.detail && e.detail.value) || []
@@ -230,7 +242,9 @@
 		width: 100%;
 
 		&--hide-trigger {
-			width: 100%;
+			width: 0;
+			height: 0;
+			overflow: visible;
 		}
 	}
 

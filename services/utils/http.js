@@ -1,6 +1,7 @@
 import config from './config'
 import { getAcceptLanguage, t } from '@/locale/index.js'
 import { clearSessionCache } from '@/stores/session.js'
+import { clearGuestFlag } from '@/utils/guest.js'
 
 /** 401 清登录跳转防抖，避免并发请求多次 reLaunch / 切号误回写 Token */
 let authHandling = false
@@ -43,6 +44,7 @@ export function clearAuthStorage(options = {}) {
 
 	uni.removeStorageSync('PawFamToken')
 	uni.removeStorageSync('PawFamUID')
+	clearGuestFlag()
 	uni.removeStorageSync('myUsername')
 	uni.removeStorageSync('myUserpass')
 	uni.removeStorageSync('isNewLogin')

@@ -34,29 +34,18 @@
 			<view class="result-info">
 				<view class="result-box">
 					<view class="result-title">{{ t(currentTypeName) }}</view>
-					<template v-if="showPayChooser">
-						<view class="pay-meta">
-							<text>{{ t('本次费用') }}：£{{ payFee.toFixed(2) }}</text>
-							<text>{{ t('当前余额') }}：£{{ payBalance.toFixed(2) }}</text>
-						</view>
-						<view class="pay-actions">
-							<view
-								class="pay-btn pay-btn--balance"
-								:class="{ disabled: payBalance + 1e-9 < payFee }"
-								@click="onPayBalance"
-							>
-								<text>{{ t('余额支付') }}</text>
-							</view>
-							<view
-								class="pay-btn pay-btn--stripe"
-								:class="{ disabled: stripePaying }"
-								@click="onPayStripe"
-							>
-								<text>{{ t('Stripe支付') }}</text>
-							</view>
-						</view>
-						<text v-if="payHint" class="pay-hint">{{ payHint }}</text>
-					</template>
+					<AiPayChooser
+						v-if="showPayChooser"
+						:fee="payFee"
+						:balance="payBalance"
+						:credit="creditRecognition"
+						:guest-mode="guestMode"
+						:hint="payHint"
+						:stripe-paying="stripePaying"
+						@balance="onPayBalance"
+						@stripe="onPayStripe"
+						@buyPack="goPacks"
+					/>
 					<template v-else-if="payChecking">
 						<view class="confidence">{{ t('正在确认支付结果') }}</view>
 					</template>
@@ -70,7 +59,7 @@
 			<view class="button-group">
 				<template v-if="!showPayChooser && !payChecking">
 					<view v-if="getReportCode == 500 || getReportCode == 'timeout'" class="code500">
-						<text>{{ getReportCode == 'timeout' ? t('报告仍在生成，可稍后在记录中查看') : t('报告生成失败，资金已退回余额') }}</text>
+						<text>{{ getReportCode == 'timeout' ? (timeoutRefundHint || t('报告等待超时，费用已按原支付方式退回')) : refundFailHint }}</text>
 					</view>
 
 					<view
@@ -93,12 +82,15 @@
 </template>
 
 <script>
-	import { recognition, getReport } from '@/services/utils/Ai.js'
+	import { recognition, getReport, abandonFee } from '@/services/utils/Ai.js'
 	import GlassNavbar from '@/components/GlassNavbar/GlassNavbar.vue'
+	import AiPayChooser from '@/components/AiPayChooser/AiPayChooser.vue'
 	import i18n from '@/locale/mixin.js'
-	import { fetchUser, invalidateUser } from '@/stores/session.js'
-	import { payAiFeeWithStripe, pollAiFeePaid, takeAiFeePending, clearAiFeePending, getWalletBalance, getAiFeeRecognition } from '@/utils/aiFeePay.js'
-	import { getStripePayMeta, clearStripePayMeta, takeAiRecognitionReturn, AI_RECOGNITION_RETURN_EVENT } from '@/utils/pay.js'
+	import { fetchUser, invalidateUser, getCachedUser, setCachedUser } from '@/stores/session.js'
+	import { payAiFeeWithStripe, takeAiFeePending, clearAiFeePending, getWalletBalance, getAiFeeRecognition, readAiCredit, readAiPrepaid, consumeCachedCredit, aiFeeRefundHint } from '@/utils/aiFeePay.js'
+	import { AI_PAY_RETURN_EVENT } from '@/utils/pay.js'
+	import { handleAiPayReturn } from '@/utils/aiPayConfirm.js'
+	import { isGuestSession } from '@/utils/guest.js'
 
 	const TYPE_MAP = {
 		1: '品种识别',
@@ -113,7 +105,7 @@
 	}
 
 	export default {
-		components: { GlassNavbar },
+		components: { GlassNavbar, AiPayChooser },
 		mixins: [i18n],
 		data() {
 			return {
@@ -130,6 +122,7 @@
 				reportTimer: null,
 				reportPolls: 0,
 				showPayChooser: false,
+				guestMode: isGuestSession(),
 				payFee: 0,
 				payBalance: 0,
 				payHint: '',
@@ -137,7 +130,10 @@
 				balancePaying: false,
 				fromStripePaid: false,
 				payChecking: false,
-				payFailed: false
+				payFailed: false,
+				creditRecognition: 0,
+				refundFailHint: '',
+				timeoutRefundHint: ''
 			}
 		},
 		computed: {
@@ -174,15 +170,30 @@
 			if (options.paid === '1' || options.paid === 1) {
 				this.fromStripePaid = true
 			}
+			this.refundFailHint = aiFeeRefundHint('')
 			this._onAiPayReturn = () => this.onAiPayFinished()
-			uni.$on(AI_RECOGNITION_RETURN_EVENT, this._onAiPayReturn)
+			uni.$on(AI_PAY_RETURN_EVENT, this._onAiPayReturn)
 			this.prepareRecognition()
 		},
 		onShow() {
+			this.guestMode = isGuestSession()
 			this.onAiPayFinished()
+			// 从次数包返回：刷新次数，有次数则自动继续
+			if (this.showPayChooser && !this.guestMode) {
+				fetchUser({ force: true }).then((u) => {
+					const credit = readAiCredit('recognition', u)
+					this.creditRecognition = credit
+					if (credit > 0 && this.aiFeeRecognition() > 0) {
+						this._creditPending = true
+						this.showPayChooser = false
+						this.payHint = ''
+						this.startRecognition()
+					}
+				}).catch(() => {})
+			}
 		},
 		onUnload() {
-			if (this._onAiPayReturn) uni.$off(AI_RECOGNITION_RETURN_EVENT, this._onAiPayReturn)
+			if (this._onAiPayReturn) uni.$off(AI_PAY_RETURN_EVENT, this._onAiPayReturn)
 			if (this.typingTimer) clearInterval(this.typingTimer)
 			if (this.reportTimer) clearInterval(this.reportTimer)
 		},
@@ -209,6 +220,7 @@
 				this.resultSut = false
 			},
 			onPayBalance() {
+				if (this.guestMode) return
 				if (!this.showPayChooser || this.balancePaying || this.stripePaying || this.payChecking) return
 				if (this.payBalance + 1e-9 < this.payFee) {
 					this.payHint = this.t('余额不足，请使用 Stripe 支付')
@@ -218,55 +230,36 @@
 				this.payFailed = false
 				this.showPayChooser = false
 				this.payHint = ''
+				this._payVia = 'wallet'
 				this.startRecognition()
 			},
 			onAiPayFinished() {
-				if (this._aiConfirming) {
-					takeAiRecognitionReturn()
-					return
-				}
-				const flag = takeAiRecognitionReturn()
-				if (!flag) return
-				const meta = getStripePayMeta() || {}
-				const orderId = flag.orderId || meta.orderId || ''
-				if (orderId && this._aiSettledOrderId === orderId) return
-				this._aiConfirming = true
-				this.payChecking = true
-				this.payFailed = false
-				this.showPayChooser = false
-				this.payHint = ''
-				this.stripePaying = false
-				if (!orderId) {
-					this.finishAiPayConfirm({ verified: false, status: 'missing_order' })
-					return
-				}
-				pollAiFeePaid(orderId).then((result) => {
-					this.finishAiPayConfirm(result, orderId)
-				}).catch(() => {
-					this.finishAiPayConfirm({ verified: false, status: 'error' }, orderId)
+				handleAiPayReturn({
+					owner: this,
+					biz: 'ai_fee',
+					aiType: 'recognition',
+					onStart: () => {
+						this.payChecking = true
+						this.payFailed = false
+						this.showPayChooser = false
+						this.payHint = ''
+						this.stripePaying = false
+					},
+					onVerified: () => {
+						this.payChecking = false
+						this.payFailed = false
+						this.showPayChooser = false
+						this.payHint = ''
+						invalidateUser()
+						fetchUser({ force: true }).finally(() => this.startRecognition())
+					},
+					onFailed: (hint) => {
+						this.payChecking = false
+						this.stripePaying = false
+						this.openPayChooser({ hint })
+						this.payFailed = true
+					}
 				})
-			},
-			finishAiPayConfirm(result, orderId) {
-				this._aiConfirming = false
-				this.payChecking = false
-				clearStripePayMeta()
-				if (result && result.verified) {
-					this._aiSettledOrderId = orderId || ''
-					this.payFailed = false
-					this.showPayChooser = false
-					this.payHint = ''
-					clearAiFeePending()
-					invalidateUser()
-					fetchUser({ force: true }).finally(() => this.startRecognition())
-					return
-				}
-				if (!result || result.status !== 'pending') clearAiFeePending()
-				this.openPayChooser({
-					hint: result && result.status === 'pending'
-						? this.t('支付尚未确认，请稍后重试')
-						: this.t('支付失败，请重试')
-				})
-				this.payFailed = true
 			},
 			onPayStripe() {
 				if (!this.showPayChooser || this.stripePaying || this.payChecking) return
@@ -318,9 +311,15 @@
 					fetchUser({ force: true }).finally(() => this.startRecognition())
 					return
 				}
-				fetchUser({ force: true }).then(() => {
+				fetchUser({ force: true }).then((u) => {
 					const fee = this.aiFeeRecognition()
-					if (fee <= 0) {
+					const credit = this.guestMode ? 0 : readAiCredit('recognition', u)
+					const prepaid = this.guestMode ? false : readAiPrepaid('recognition', u)
+					this.creditRecognition = credit
+					// 次数或已付 Stripe 预付：直接识别，不弹余额/Stripe 选择
+					if (fee <= 0 || credit > 0 || prepaid) {
+						this._creditPending = credit > 0 && fee > 0
+						this._payVia = ''
 						this.startRecognition()
 						return
 					}
@@ -355,6 +354,9 @@
 					}
 				}, interval)
 			},
+			goPacks() {
+				uni.navigateTo({ url: '/pages/ai/packs?type=recognition' })
+			},
 			goHome() {
 				const pages = getCurrentPages()
 				if (pages.length > 1) {
@@ -363,11 +365,13 @@
 					uni.reLaunch({ url: '/pages/index/index' })
 				}
 			},
-			promptFeeReturned() {
+			promptFeeReturned(via) {
 				if (!(Number(this.payFee) > 0 || this.aiFeeRecognition() > 0)) return
+				const hint = aiFeeRefundHint(via)
+				this.refundFailHint = this.t('报告生成失败') + '，' + hint
 				uni.showModal({
 					title: this.t('提示'),
-					content: this.t('报告生成失败，资金已退回余额'),
+					content: this.refundFailHint,
 					showCancel: false,
 					confirmText: this.t('确定')
 				})
@@ -382,6 +386,8 @@
 				this.resultSut = true
 				this.result_loading = true
 				if (res && (res.code == 807 || res.code === '807')) {
+					this._creditPending = false
+					this._payVia = ''
 					this.recognitionResult = (res.msg || res.message) || this.t('余额不足')
 					this.displayedText = this.recognitionResult
 					this.promptBalanceErr(res)
@@ -391,15 +397,24 @@
 				const codeOk = res && (res.code == 200 || res.code === '200')
 				const hasResult = data && (typeof data.result === 'string' || data.sessionId || data.session_id)
 				if (codeOk && data && hasResult) {
+					if (this._creditPending) {
+						this._creditPending = false
+						this.creditRecognition = consumeCachedCredit('recognition')
+					}
+					this._payVia = ''
 					this.sessionId = data.sessionId || data.session_id || null
 					const raw = typeof data.result === 'string' ? data.result.replace(/\$/g, '') : ''
 					this.recognitionResult = raw.trim() || this.t('识别完成')
 					this.displayedText = this.recognitionResult
 					this.typeText(this.recognitionResult, 2000)
 					if (this.sessionId) this.startGetReport()
+					if (data.balance != null && data.balance !== '') {
+						setCachedUser({ ...getCachedUser(), money: data.balance })
+					}
 					invalidateUser()
 					return
 				}
+				this._creditPending = false
 				const tip = (res && (res.msg || res.message)) || this.t('识别失败，请重试')
 				this.recognitionResult = tip
 				this.displayedText = tip
@@ -423,16 +438,21 @@
 				if (url.indexOf('x-oss-process=') < 0) {
 					url += (url.indexOf('?') > -1 ? '&' : '?') + 'x-oss-process=image/resize,m_lfit,w_800,h_800/quality,q_65'
 				}
-				recognition({
+				const payload = {
 					url,
 					tp: this.type || 1
-				}).then((res) => {
+				}
+				if (this._payVia === 'wallet') {
+					payload.pay_via = 'wallet'
+				}
+				recognition(payload).then((res) => {
 					this._recognizing = false
 					this.balancePaying = false
 					this.applyRecognitionResult(res)
 				}).catch(() => {
 					this._recognizing = false
 					this.balancePaying = false
+					this._payVia = ''
 					this.resultSut = true
 					this.result_loading = true
 					this.recognitionResult = this.t('识别失败，请重试')
@@ -464,12 +484,14 @@
 						this.getReportSut = false
 						this.getReportCode = res.code
 						this.stopReportPoll()
-						this.promptFeeReturned()
+						const via = res.data && res.data.refund_via
+						this.promptFeeReturned(via)
 					} else if (res && (res.code == 300 || res.code == 400)) {
 						this.getReportSut = false
 						if (this.reportPolls >= 24) {
 							this.getReportCode = 'timeout'
 							this.stopReportPoll()
+							this.refundOnReportTimeout()
 							return
 						}
 						if (!this.reportTimer) {
@@ -479,6 +501,20 @@
 						}
 					}
 				}).catch(() => {})
+			},
+			refundOnReportTimeout() {
+				if (!this.sessionId || this._timeoutRefunded) return
+				this._timeoutRefunded = true
+				abandonFee({
+					session_id: this.sessionId,
+					reason: 'report poll timeout'
+				}).then((res) => {
+					const via = res && res.data && res.data.refund_via
+					this.timeoutRefundHint = this.t('报告等待超时，费用已按原支付方式退回')
+					if (via) this.timeoutRefundHint = this.t('报告等待超时，费用已按原支付方式退回') + '（' + aiFeeRefundHint(via) + '）'
+				}).catch(() => {
+					this.timeoutRefundHint = this.t('报告等待超时，费用已按原支付方式退回')
+				})
 			}
 		}
 	}
@@ -680,6 +716,14 @@
 					width: 100%;
 					border-radius: $paw-radius-pill;
 				}
+			}
+
+			.pay-buy {
+				margin-top: 24rpx;
+				text-align: center;
+				font-size: 26rpx;
+				font-weight: 600;
+				color: #1eb3ff;
 			}
 
 			.pay-hint {

@@ -88,6 +88,10 @@
 					<view class="post-box" v-for="(item, index) in postList" :key="index">
 						<view class="post-box__merchant">
 							<image src="/static/icon/store.png" mode="aspectFit"></image>
+							<text>{{ item.goodsName || item.merchantName }}<text v-if="item.specInfo"> {{ item.specInfo }}</text> × {{ item.num }}</text>
+						</view>
+						<view class="post-box__row">
+							<text>{{ t('商家') }}</text>
 							<text>{{ item.merchantName }}</text>
 						</view>
 						<view class="post-box__row">
@@ -100,7 +104,7 @@
 						</view>
 					</view>
 
-					<view class="row" @click="opencoupon">
+					<view class="row" v-if="!isGuest" @click="opencoupon">
 						<text>{{ t('优惠券') }}</text>
 						<view class="row__right">
 							<text v-if="couid">- £{{ couitem.amount }}</text>
@@ -135,6 +139,7 @@
 				<view class="skupop__btn" @click="closecoupon">{{ t('确定') }}</view>
 			</view>
 		</uni-popup>
+		<GuestAuthSheet ref="guestAuth" />
 	</view>
 </template>
 
@@ -152,9 +157,11 @@
 	} from '@/services/utils/request.js'
 	import { launchStripePay, getPayPlatform } from '@/utils/pay.js'
 	import i18n from '@/locale/mixin.js'
+	import { isGuestSession } from '@/utils/guest.js'
+	import GuestAuthSheet from '@/components/GuestAuthSheet/GuestAuthSheet.vue'
 
 	export default {
-		components: { GlassNavbar },
+		components: { GlassNavbar, GuestAuthSheet },
 		mixins: [i18n],
 		data() {
 			return {
@@ -165,7 +172,8 @@
 				totalAmount: 0,
 				Couponlist: [],
 				couid: '',
-				couitem: {}
+				couitem: {},
+				isGuest: false
 			}
 		},
 		computed: {
@@ -202,8 +210,23 @@
 			}
 		},
 		onShow() {
+			this.isGuest = isGuestSession()
 			if (!uni.getStorageSync('PawFamToken')) {
-				uni.navigateTo({ url: '/pages/login/login' })
+				this.$nextTick(() => {
+					const sheet = this.$refs.guestAuth
+					if (!sheet || sheet.isOpen()) return
+					sheet.open({
+						loginRedirect: '/pages/mall/cart',
+						onCancel: () => {
+							if (!uni.getStorageSync('PawFamToken')) uni.navigateBack()
+						},
+						onGuest: () => {
+							this.isGuest = isGuestSession()
+							this.getaddress()
+							this.getList()
+						}
+					})
+				})
 				return
 			}
 			const picked = uni.getStorageSync('addressDefault')
@@ -407,7 +430,7 @@
 				createCartOrder({
 					cart_ids: ids.join(','),
 					addr_id: this.address.id,
-					coupon_id: this.couid || ''
+					coupon_id: this.isGuest ? '' : (this.couid || '')
 				}).then((res) => {
 					uni.hideLoading()
 					if (res.code !== 200) {

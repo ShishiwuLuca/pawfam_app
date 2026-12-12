@@ -11,12 +11,16 @@
 			<image class="user__avatar" :src="avatarSrc" mode="aspectFill"></image>
 			<view class="user__meta">
 				<text class="user__name">{{ displayName }}</text>
-				<text class="user__hint">{{ loggedIn ? t('查看个人资料') : t('点击登录账号') }}</text>
+				<text class="user__hint">{{ userHint }}</text>
 			</view>
 			<uni-icons type="right" size="16" color="#A8A8A8"></uni-icons>
 		</view>
 
-		<view class="stats">
+		<view class="guest-banner" v-if="isGuest" @click="goBind">
+			<text>{{ t('当前是游客，绑定账号后可使用更多功能') }}</text>
+		</view>
+
+		<!-- <view class="stats">
 			<view class="stats__item" @click="goLikeList">
 				<text class="stats__num">{{ user.likeArticleCount || 0 }}</text>
 				<text class="stats__label">{{ t('赞过') }}</text>
@@ -29,7 +33,7 @@
 				<text class="stats__num">{{ user.fansCount || 0 }}</text>
 				<text class="stats__label">{{ t('粉丝') }}</text>
 			</view>
-		</view>
+		</view> -->
 
 		<view class="grid">
 			<view class="grid__item" v-for="item in gridItems" :key="item.key" @click="onGridClick(item)">
@@ -41,8 +45,9 @@
 			</view>
 		</view>
 
+		
 		<view class="report" @click="goRecord">
-			<image class="report__icon" src="/static/Ai/icon_record.png" mode="widthFix"></image>
+			<image class="report__icon" src="/static/Ai/icon_record.png" mode="aspectFit"></image>
 			<view class="report__text">
 				<text class="report__title">{{ t('报告记录') }}</text>
 				<text class="report__desc">{{ t('查看 AI 分析与问诊记录') }}</text>
@@ -50,8 +55,8 @@
 			<uni-icons type="right" size="16" color="#A8A8A8"></uni-icons>
 		</view>
 
-		<view class="report" v-if="loggedIn && serve && serve.uid" @click="goMyService">
-			<image class="report__icon" src="/static/icon/service.png" mode="widthFix"></image>
+		<view class="report" v-if="showMyService" @click="goMyService">
+			<image class="report__icon" src="/static/icon/service.png" mode="aspectFit"></image>
 			<view class="report__text">
 				<text class="report__title">{{ t('我的服务') }}</text>
 				<text class="report__desc">{{ t('查看服务资料与预约') }}</text>
@@ -59,10 +64,26 @@
 			<text class="report__count" v-if="pendingServiceCount">{{ pendingServiceCount > 99 ? '99+' : pendingServiceCount }}</text>
 			<uni-icons type="right" size="16" color="#A8A8A8"></uni-icons>
 		</view>
+		<view class="pack-entry" @click="openPacks">
+			<view class="pack-entry__copy">
+				<view class="pack-entry__title">{{ t('次数包') }}</view>
+				<view class="pack-entry__meta">
+					<text>{{ t('问诊次数') }} {{ aiCreditConsultation }}</text>
+					<text class="pack-entry__dot">·</text>
+					<text>{{ t('识别次数') }} {{ aiCreditRecognition }}</text>
+				</view>
+			</view>
+			<view class="pack-entry__btn">{{ t('购买次数') }}</view>
+		</view>
 
 		<view class="menu">
-			<view class="menu__item" @click="goMyPosts">
+			<!-- <view class="menu__item" @click="goMyPosts">
 				<text class="menu__label">{{ t('我的动态') }}</text>
+				<uni-icons type="right" size="16" color="#A8A8A8"></uni-icons>
+			</view> -->
+			<view class="menu__item" @click="goLikeList">
+				<text class="menu__label">{{ t('赞过的文章') }}</text>
+				<text class="menu__value" v-if="user.likeArticleCount">{{ user.likeArticleCount }}</text>
 				<uni-icons type="right" size="16" color="#A8A8A8"></uni-icons>
 			</view>
 			<view class="menu__item" @click="goShare">
@@ -92,11 +113,12 @@
 
 <script>
 	import { getCachedUser, fetchUser, clearSessionCache } from '@/stores/session.js'
+	import { isGuestSession, buildLoginUrl } from '@/utils/guest.js'
 	import tabBar from '@/components/zwy-tabBar/tabBar.vue'
 	import LanPop from '@/components/LanPop/LanPop.vue'
 	import { getLanguageLabel } from '@/locale/index.js'
 	import i18n from '@/locale/mixin.js'
-	import { sitterInfo, orderList, userSitterOrderList, sitterOrderList } from '@/services/utils/request.js'
+	import { sitterInfo, orderList, userSitterOrderList, sitterOrderList, sitterHallList } from '@/services/utils/request.js'
 
 	export default {
 		components: { tabBar, LanPop },
@@ -111,6 +133,8 @@
 					task: 0
 				},
 				pendingServiceCount: 0,
+				aiCreditRecognition: 0,
+				aiCreditConsultation: 0,
 				gridList: [
 					{ key: 'order', label: '商城订单', icon: '/static/icon/order.svg', path: '/pages/mall/orderList' },
 					{ key: 'task', label: '任务委托', icon: '/static/icon/task.svg', path: '/pages/mine/taskOrder' },
@@ -129,6 +153,17 @@
 				if (!this.loggedIn) return this.t('未登录')
 				return this.user.name || this.t('PawFam 用户')
 			},
+			isGuest() {
+				return this.loggedIn && (isGuestSession() || Number(this.user.isGuest) === 1)
+			},
+			userHint() {
+				if (!this.loggedIn) return this.t('点击登录账号')
+				if (this.isGuest) return this.t('游客 · 点击绑定账号')
+				return this.t('查看个人资料')
+			},
+			showMyService() {
+				return this.loggedIn && !!(this.serve && this.serve.uid)
+			},
 			languageLabel() {
 				void this.localeState.lang
 				return getLanguageLabel(this.language)
@@ -146,6 +181,7 @@
 				const cached = getCachedUser()
 				if (cached && (cached.name || cached.img || cached.uid)) {
 					this.user = cached
+					this.applyAiCredits(cached)
 				}
 				this.getUserInfo()
 				this.loadSitter()
@@ -157,6 +193,8 @@
 				this.serve = null
 				this.unpaidCount = { order: 0, task: 0 }
 				this.pendingServiceCount = 0
+				this.aiCreditRecognition = 0
+				this.aiCreditConsultation = 0
 			}
 		},
 		onPullDownRefresh() {
@@ -176,34 +214,74 @@
 			refreshLoginState() {
 				this.loggedIn = !!uni.getStorageSync('PawFamToken')
 			},
+			applyAiCredits(user) {
+				const u = user || {}
+				const rec = u.aiCreditRecognition != null ? u.aiCreditRecognition : u.ai_credit_recognition
+				const con = u.aiCreditConsultation != null ? u.aiCreditConsultation : u.ai_credit_consultation
+				const recN = parseInt(rec, 10)
+				const conN = parseInt(con, 10)
+				this.aiCreditRecognition = Number.isFinite(recN) && recN > 0 ? recN : 0
+				this.aiCreditConsultation = Number.isFinite(conN) && conN > 0 ? conN : 0
+			},
 			getUserInfo(options = {}) {
 				return fetchUser(options).then((user) => {
 					this.user = user || {}
+					this.applyAiCredits(this.user)
 				}).catch(() => {})
+			},
+			openPacks() {
+				if (!this.ensureLogin()) return
+				uni.navigateTo({ url: '/pages/ai/packs' })
 			},
 			ensureLogin() {
 				if (this.loggedIn) return true
 				uni.navigateTo({ url: '/pages/login/login' })
 				return false
 			},
+			goBind() {
+				uni.navigateTo({ url: buildLoginUrl({ mode: 'bind' }) })
+			},
+			ensureFullAccount() {
+				if (!this.ensureLogin()) return false
+				if (!this.isGuest) return true
+				uni.showModal({
+					title: this.t('绑定账号'),
+					content: this.t('该功能需要绑定手机或邮箱'),
+					confirmText: this.t('去绑定'),
+					cancelText: this.t('取消'),
+					success: (res) => {
+						if (res.confirm) this.goBind()
+					}
+				})
+				return false
+			},
 			onUserClick() {
 				if (!this.ensureLogin()) return
+				if (this.isGuest) {
+					this.goBind()
+					return
+				}
 				uni.navigateTo({ url: '/pages/mine/userInfo' })
 			},
 			goLikeList() {
-				if (!this.ensureLogin()) return
+				if (!this.ensureFullAccount()) return
 				uni.navigateTo({ url: '/pages/mine/likeList' })
 			},
 			goFollowList() {
-				if (!this.ensureLogin()) return
+				if (!this.ensureFullAccount()) return
 				uni.navigateTo({ url: '/pages/mine/followList' })
 			},
 			goFansList() {
-				if (!this.ensureLogin()) return
+				if (!this.ensureFullAccount()) return
 				uni.navigateTo({ url: '/pages/mine/fansList' })
 			},
 			onGridClick(item) {
-				if (!this.ensureLogin()) return
+				if (item.key === 'order') {
+					if (!this.ensureLogin()) return
+					uni.navigateTo({ url: item.path })
+					return
+				}
+				if (!this.ensureFullAccount()) return
 				if (item.path) {
 					uni.navigateTo({ url: item.path })
 					return
@@ -222,8 +300,13 @@
 				const taskCount = (status) => userSitterOrderList({ page: 1, size: 1, status }).then((res) => {
 					return res && res.code === 200 && res.data ? Number(res.data.count) || 0 : 0
 				}).catch(() => 0)
-				const task = Promise.all([taskCount(1), taskCount(6)]).then(([unpaid, confirm]) => {
-					this.$set(this.unpaidCount, 'task', unpaid + confirm)
+				const task = Promise.all([
+					taskCount(1),
+					taskCount(7),
+					taskCount(8),
+					taskCount(6)
+				]).then(([unpaid, waiting, declined, confirm]) => {
+					this.$set(this.unpaidCount, 'task', unpaid + waiting + declined + confirm)
 				})
 				return Promise.all([mall, task])
 			},
@@ -231,8 +314,11 @@
 				const countOf = (status) => sitterOrderList({ page: 1, size: 1, status }).then((res) => {
 					return res && res.code === 200 && res.data ? Number(res.data.count) || 0 : 0
 				}).catch(() => 0)
-				return Promise.all([countOf(0), countOf(2)]).then(([waiting, paid]) => {
-					this.pendingServiceCount = waiting + paid
+				const hallCount = sitterHallList({ page: 1, size: 1 }).then((res) => {
+					return res && res.code === 200 && res.data ? Number(res.data.count) || 0 : 0
+				}).catch(() => 0)
+				return Promise.all([countOf(7), countOf(2), hallCount]).then(([incoming, paid, hall]) => {
+					this.pendingServiceCount = incoming + paid + hall
 				})
 			},
 			loadSitter() {
@@ -251,7 +337,7 @@
 				uni.navigateTo({ url: '/pages/mine/MyfuDetail' })
 			},
 			goMyPosts() {
-				if (!this.ensureLogin()) return
+				if (!this.ensureFullAccount()) return
 				const uid = this.user.uid || uni.getStorageSync('PawFamUID')
 				if (!uid) {
 					return uni.showToast({ icon: 'none', title: this.t('用户信息异常') })
@@ -271,14 +357,14 @@
 				uni.navigateTo({ url: '/pages/mine/aboutUs' })
 			},
 			goShare() {
-				if (!this.ensureLogin()) return
+				if (!this.ensureFullAccount()) return
 				const refCode = this.user.refCode || ''
 				uni.navigateTo({
 					url: '/pages/mine/share?refCode=' + encodeURIComponent(refCode)
 				})
 			},
 			goSignIn() {
-				if (!this.ensureLogin()) return
+				if (!this.ensureFullAccount()) return
 				uni.navigateTo({ url: '/pages/mine/signIn' })
 			},
 			onMenuSoon() {
@@ -330,6 +416,20 @@
 				width: 36rpx;
 				height: 36rpx;
 			}
+		}
+	}
+
+	.guest-banner {
+		margin: 20rpx $page-padding-x 0;
+		padding: 20rpx 24rpx;
+		background: $paw-white;
+		border-radius: $paw-radius-xl;
+		box-shadow: $paw-shadow-card;
+
+		text {
+			font-size: $paw-font-sm;
+			color: $paw-brand-dark;
+			line-height: 1.5;
 		}
 	}
 
@@ -456,6 +556,60 @@
 		}
 	}
 
+	.pack-entry {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 20rpx;
+		margin: 24rpx $page-padding-x 0;
+		padding: 28rpx 24rpx 28rpx 28rpx;
+		border-radius: $paw-radius-xl;
+		background: linear-gradient(135deg, #1eb3ff 0%, #0a9ae6 100%);
+		box-shadow: 0 12rpx 28rpx rgba(30, 179, 255, 0.22);
+
+		&:active {
+			opacity: 0.92;
+			transform: scale(0.99);
+		}
+
+		&__copy {
+			min-width: 0;
+		}
+
+		&__title {
+			color: #fff;
+			font-size: 30rpx;
+			font-weight: $paw-weight-bold;
+			line-height: 1.2;
+		}
+
+		&__meta {
+			display: flex;
+			align-items: center;
+			flex-wrap: wrap;
+			margin-top: 8rpx;
+			color: rgba(255, 255, 255, 0.9);
+			font-size: 22rpx;
+			line-height: 1.4;
+		}
+
+		&__dot {
+			margin: 0 10rpx;
+		}
+
+		&__btn {
+			flex: none;
+			height: 60rpx;
+			padding: 0 28rpx;
+			border-radius: 999rpx;
+			background: #fff;
+			color: #0a9ae6;
+			font-size: 24rpx;
+			font-weight: $paw-weight-bold;
+			line-height: 60rpx;
+		}
+	}
+
 	.report {
 		display: flex;
 		align-items: center;
@@ -467,6 +621,7 @@
 
 		&__icon {
 			width: 72rpx;
+			height: 72rpx;
 			flex-shrink: 0;
 		}
 

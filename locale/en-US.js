@@ -13,6 +13,7 @@ export default {
 	'PawFam 用户': 'PawFam User',
 
 	'赞过': 'Liked',
+	'赞过的文章': 'Liked posts',
 
 	'关注': 'Following',
 
@@ -383,6 +384,30 @@ export default {
 	'报告生成失败，费用已退回': 'Report failed. The fee has been returned',
 	'报告生成失败，资金已退回余额': 'Report failed. The payment has been returned to your balance',
 	'报告仍在生成，可稍后在记录中查看': 'The report is still being generated. Check your records later',
+	'报告等待超时，费用已按原支付方式退回': 'Timed out waiting for the report. The fee has been refunded to the original payment method',
+	'次数已退回': 'Your use has been restored',
+	'费用已原路退回支付账户': 'The fee has been refunded to your payment account',
+	'资金已退回余额': 'The amount has been returned to your balance',
+	'费用已按原支付方式退回': 'The fee has been refunded via the original payment method',
+	'Stripe最低收款为£0.30，不足部分按£0.30收取': 'Stripe minimum charge is £0.30; amounts below that are charged as £0.30',
+	'支付处理中': 'Payment in progress',
+	'拉起支付': 'Opening payment',
+	'支付发起失败': 'Could not start payment',
+	'缺少支付参数': 'Missing payment details',
+	'正在确认支付结果': 'Confirming payment',
+	'支付失败': 'Payment failed',
+	'请选择支付方式': 'Choose a payment method',
+	'请先完成支付': 'Please complete payment first',
+	'本次费用': 'This fee',
+	'当前余额': 'Balance',
+	'剩余次数': 'Uses left',
+	'余额支付': 'Pay with balance',
+	'Stripe支付': 'Pay with Stripe',
+	'购买次数包': 'Buy a pack',
+	'余额不足，请使用 Stripe 支付': 'Insufficient balance — please pay with Stripe',
+	'支付失败，请重试': 'Payment failed. Please try again',
+	'支付尚未确认，请稍后重试': 'Payment not confirmed yet. Please try again shortly',
+	'次数已到账': 'Uses added',
 	'支付成功，请重新描述问题，本次不会重复扣费': 'Payment successful. Describe the problem again — you will not be charged twice',
 	'用户信息加载失败，请重试': 'Could not load your account. Please try again',
 
@@ -658,6 +683,158 @@ export default {
 
 	'遛狗保姆': 'Dog walking sitters',
 
+	'发布需求': 'Post a request',
+
+	'填写服务需求，等待宠托师接单': 'Describe what you need. A sitter can accept it.',
+
+	'宠托师': 'Pet sitters',
+	'公开接单': 'Open request',
+	'订单号': 'Order no.',
+	'下单时间': 'Placed',
+	'支付时间': 'Paid',
+	'完成时间': 'Completed',
+	'评价时间': 'Reviewed',
+	'基础费用': 'Base fee',
+	'费用': 'Fees',
+	'暂无附加服务': 'No add-on services',
+	'订单信息': 'Order',
+	'增值服务': 'Add-ons',
+	'时长': 'Duration',
+	'数量': 'Quantity',
+	'参考体重': 'Healthy weight',
+
+	'入驻宠托师': 'Become a sitter',
+
+	'头像': 'Photo',
+
+	'上传头像': 'Upload a photo',
+
+	'点击更换头像': 'Tap to change photo',
+
+	'请上传头像': 'Please upload a photo',
+
+	'名称': 'Name',
+
+	'请输入名称': 'Enter a name',
+
+	'编辑资料': 'Edit profile',
+
+	'定价': 'Pricing',
+
+	'每次': '/ visit',
+
+	'每小时': '/ hour',
+
+	'小时': 'hours',
+
+	'已选': 'Selected',
+
+	'请输入价格': 'Enter a price',
+
+	'请填写遛狗价格': 'Enter the walking price',
+
+	'请填写美容价格': 'Enter the grooming price',
+
+	'请填写寄宿价格': 'Enter the boarding price',
+
+	'营业执照': 'Business licence',
+
+	'上传营业执照': 'Upload business licence',
+
+	'请上传营业执照': 'Please upload the business licence',
+
+	'点击更换': 'Tap to change',
+
+	'已提交，等待审核': 'Submitted. Waiting for review',
+
+	'正在审核': 'Under review',
+
+	'资料审核中，可修改后重新提交': 'Your profile is under review. You can edit it and submit again',
+
+	'审核成功': 'Approved',
+
+	'已通过审核，修改后重新提交将再次进入审核': 'Approved. Editing and submitting again will send it back for review',
+
+	'审核失败': 'Not approved',
+
+	'已下架': 'Removed',
+
+	'已下架，请修改资料后重新提交': 'Removed. Please update your profile and submit again',
+
+	'审核未通过，请修改资料后重新提交': 'Not approved. Please update your profile and submit again',
+
+	'重新提交': 'Submit again',
+
+	'填写资料，开始接单': 'Add your profile and start taking requests',
+
+	'去入驻': 'Join',
+
+	'暂无宠托师': 'No sitters yet',
+
+	'从列表选择想要的宠托师服务': 'Pick a sitter and the service you want',
+
+	'去发布': 'Post',
+
+	'去选择': 'Browse',
+
+	'需求说明': 'Request details',
+
+	'备注需求': 'Notes',
+
+	'说说时间、宠物情况和希望的服务': 'Time, pet, and the service you want',
+
+	'请选择宠物': 'Please select a pet',
+
+	'选择下单方式': 'Choose how to book',
+
+	'服务时间（支持多选）': 'Service times (select multiple)',
+
+	'服务时间': 'Service time',
+
+	'时间范围': 'Date range',
+
+	'开始日期': 'Start date',
+
+	'结束日期': 'End date',
+
+	'请选择时间范围': 'Please select a date range',
+
+	'请选择服务时间': 'Please select a service time',
+
+	'结束时间需晚于开始时间': 'End time must be later than start time',
+
+	'请选择上门时间': 'Please select a visit time',
+
+	'联系方式': 'Contact',
+
+	'请输入联系方式': 'Enter a contact method',
+
+	'请填写联系方式': 'Please enter a contact method',
+
+	'报价': 'Your price',
+
+	'请输入报价': 'Enter a price',
+
+	'请选择该天上门时间': 'Choose a visit time for this day',
+
+	'全天均可': 'Any time',
+
+	'已选上门': 'Visits selected',
+
+	'周日': 'Sun',
+
+	'周一': 'Mon',
+
+	'周二': 'Tue',
+
+	'周三': 'Wed',
+
+	'周四': 'Thu',
+
+	'周五': 'Fri',
+
+	'周六': 'Sat',
+
 	'搜索保姆': 'Search sitters',
 
 	'搜索': 'Search',
@@ -673,6 +850,8 @@ export default {
 	'网络异常': 'Network error',
 
 	'保姆详情': 'Sitter profile',
+
+	'宠托师详情': 'Sitter profile',
 
 	'信息': 'Info',
 
@@ -697,6 +876,12 @@ export default {
 	'暂无服务': 'No services available',
 
 	'立即预约': 'Book now',
+
+	'填写预约信息': 'Fill in the booking details',
+
+	'已提交预约，等待宠托师接单': 'Booking sent. Waiting for the sitter to accept',
+
+	'最多可选择16天': 'You can select up to 16 days',
 
 	'日程': 'Schedule',
 
@@ -725,6 +910,7 @@ export default {
 	'请输入手机号': 'Enter phone number',
 
 	'备注信息（可选）': 'Notes (optional)',
+	'备注信息': 'Notes',
 
 	'服务地址': 'Service address',
 
@@ -992,6 +1178,8 @@ export default {
 
 	'立即购买': 'Buy now',
 
+	'加入购物车': 'Add to cart',
+
 	'库存': 'Stock',
 
 	'请选择收货地址': 'Select shipping address',
@@ -1044,6 +1232,8 @@ export default {
 
 	'商品金额': 'Subtotal',
 
+	'商家': 'Seller',
+
 	'确认支付': 'Confirm payment',
 
 	'满': 'Spend',
@@ -1064,6 +1254,22 @@ export default {
 	'我的预约': 'My bookings',
 	'拒绝': 'Decline',
 	'等待中': 'Pending',
+	'待接单': 'Waiting for a sitter',
+	'已接单': 'Accepted',
+	'已拒绝': 'Declined',
+	'宠托师已拒绝': 'Declined',
+	'结束并退款': 'End and refund',
+	'发布到公开': 'Publish openly',
+	'接单大厅': 'Request hall',
+	'抢单': 'Take request',
+	'抢单成功': 'Request taken',
+	'不能接自己的需求': 'You cannot take your own request',
+	'不能预约自己': 'You cannot book yourself',
+	'该宠托师暂不可预约': 'This sitter is not available to book',
+	'结束后将全额退款': 'Ending this booking refunds the full amount',
+	'发布后其他宠托师可以接单，不会再次扣款': 'Other sitters can take it. You will not be charged again',
+	'已发布': 'Published',
+	'支付成功': 'Payment successful',
 
 	'待支付': 'Awaiting payment',
 
@@ -1127,6 +1333,22 @@ export default {
 
 	'已确认收货': 'Delivery confirmed',
 
+	'退款': 'Refund',
+
+	'确定退款？款项将原路退回': 'Refund this order? The payment goes back to your original method.',
+
+	'退款失败': 'Refund failed',
+
+	'退款已提交，款项将原路退回': 'Refund submitted. It will return to your original payment method.',
+
+	'申请售后': 'Request support',
+
+	'客服链接未配置': 'Support link is not set',
+
+	'将联系平台客服处理该订单': 'Platform support will handle this order',
+
+	'联系客服': 'Contact support',
+
 	'请填写评价内容': 'Please add a review or photos',
 
 	'评价成功': 'Review submitted',
@@ -1180,6 +1402,7 @@ export default {
 	'订单已提交，可在商城订单中查看': 'Order submitted. View it in shop orders.',
 
 	'订单已提交，可在任务委托中查看': 'Order submitted. View it in bookings.',
+	'支付成功，可在待接单中查看': 'Payment received. The booking is waiting for a sitter.',
 
 	'请返回订单列表重新支付': 'Return to orders to pay again',
 
@@ -1330,6 +1553,7 @@ export default {
 	'AI问诊': 'AI consultation',
 	'费用退回': 'Fee refund',
 	'余额变动': 'Balance change',
+	'平台调整': 'Platform adjustment',
 
 	'提现手续费': 'Withdrawal fee',
 
@@ -1442,6 +1666,42 @@ export default {
 	'本次问诊将扣除': 'This consultation will cost',
 
 	'本次问诊费用': 'Consultation fee',
+
+	'购买次数': 'Buy uses',
+
+	'剩余次数': 'Uses left',
+
+	'次数包': 'Use packs',
+
+	'选择套餐': 'Choose a pack',
+
+	'问诊次数': 'Consult uses',
+
+	'识别次数': 'Recognition uses',
+
+	'购买次数包': 'Buy a pack',
+
+	'暂无在售套餐': 'No packs on sale',
+
+	'次数已到账': 'Uses added',
+
+	'查看次数': 'View uses',
+
+	'请先登录账号后再购买次数': 'Sign in before buying uses',
+
+	'识别次数用于品种、情绪和健康识别': 'Recognition uses cover breed, emotion and health checks',
+
+	'问诊次数仅用于 AI 问诊': 'Consult uses are for AI consult only',
+
+	'支付成功，次数已到账': 'Payment successful. Uses have been added',
+
+	'次可用': 'uses',
+
+	'每次': 'each',
+
+	'免费领取': 'Get free',
+
+	'识别': 'Recognition',
 
 	'发起问诊失败': 'Failed to start consultation',
 
@@ -1895,6 +2155,21 @@ export default {
 	'坐标无效': 'Invalid coordinates',
 	'地图加载失败': 'Failed to load map',
 	'地图服务异常': 'Maps service error',
-	'地图选点': 'Map pin'
+	'地图选点': 'Map pin',
+
+	'游客继续': 'Continue as guest',
+	'游客需先支付后才能使用 AI 和购物': 'Guests pay before using AI or the shop',
+	'绑定账号': 'Link an account',
+	'绑定后订单和问诊记录会保留在这个账号': 'Orders and AI records stay on this account after linking',
+	'绑定手机或邮箱后继续使用': 'Add a phone number or email to continue',
+	'密码至少 6 位': 'Password must be at least 6 characters',
+	'绑定失败': 'Could not link the account',
+	'绑定成功': 'Account linked',
+	'请先完成支付': 'Pay first',
+	'游客 · 点击绑定账号': 'Guest · tap to link an account',
+	'当前是游客，绑定账号后可使用更多功能': 'You are a guest. Link an account to use more features',
+	'该功能需要绑定手机或邮箱': 'This needs a linked phone number or email',
+	'去绑定': 'Link account',
+	'请选择身份': 'Choose how to continue'
 
 }

@@ -15,72 +15,14 @@
 				<text class="mainTitle2" v-else>{{ t('基于图片的智能识别报告') }}</text>
 			</template>
 			<!-- 品种 -->
-			<template v-if="recordData.subModuleType == 1 || recordData.subModuleType == 21">
-				<view class="reportInfo">
-					<view class="infoView">
-						<view class="info">
-							<view class="title">
-								<view class="underLine"></view>
-								<text class="text">{{recordData.reportInfo.title}}</text>
-								<text class="text1">{{recordData.reportInfo.title}}</text>
-							</view>
-							<text class="similarity">{{ t('相似匹配度达到了') }}<text
-									class="num">{{recordData.report.result.prob[0].pct}}%</text></text>
-						</view>
-						<image class="uploadImg" :src="recordData.report.img_url" mode="aspectFill"
-							@click="previewPicture(recordData.report.img_url)"></image>
-					</view>
-					<view class="content">
-						{{recordData.reportInfo.content}}
-					</view>
-				</view>
-				<view class="resultView">
-					<view class="chartView">
-						<view class="chart">
-							<pieChart :size="100" :data="chartData"></pieChart>
-						</view>
-						<view class="resultList">
-							<view class="resultItem" v-for="(result, index) in recordData.report.result.prob">
-								<view class="color" :style="{background: chartData[index].color}"></view>
-								<text class="pct">{{result.pct}}%</text>
-								<text class="breed">{{result.breed}}</text>
-							</view>
-						</view>
-					</view>
-					<view class="reasonsView">
-						<text class="title">{{ t('分析理由') }}</text>
-						<text class="reasonContent"
-							v-for="(result, index) in recordData.report.result.prob">{{index + 1}}.{{result.reason}}</text>
-					</view>
-					<view class="tipView">
-						<uni-icons class="icon" type="info" color="#1EB3FF" size="12"></uni-icons>
-						<text class="tip">{{recordData.report.result.tip}}</text>
-					</view>
-				</view>
-				<view class="adviceView">
-					<text class="title">{{ t('品种介绍') }}</text>
-					<view class="tabsList">
-						<view class="tabItem" :class="index == tabIndex?'active':''"
-							v-for="(advice, index) in recordData.report.advice" @click="tabIndex = index">
-							{{advice.title}}
-						</view>
-					</view>
-					<view class="adviceContent">
-						<text class="text2">{{recordData.report.advice[tabIndex].title}}</text>
-						<text class="text1">{{recordData.report.advice[tabIndex].description.summary_words}}</text>
-						<text class="text2">{{recordData.report.advice[tabIndex].description.explaination}}</text>
-						<text class="text1">{{recordData.report.advice[tabIndex].description.summary_words2}}</text>
-						<text class="text2">{{recordData.report.advice[tabIndex].description.explaination2}}</text>
-					</view>
-				</view>
-				<view class="recgView">
-					<text class="title">{{ t('识别项') }}</text>
-					<view class="recgItem" v-for="recg in recordData.report.recg.report">
-						<text class="label">{{recg.name}}</text>
-						<text class="value">{{recg.feature}}</text>
-					</view>
-				</view>
-			</template>
+			<AiBreedReport
+				v-if="recordData.subModuleType == 1 || recordData.subModuleType == 21"
+				:record-data="recordData"
+				:chart-data="chartData"
+				:tab-index="tabIndex"
+				@update:tabIndex="tabIndex = $event"
+				@preview="previewPicture"
+			/>
 			<!-- 情绪 -->
 			<template v-if="recordData.subModuleType == 2">
 				<view class="emotionReport">
@@ -820,6 +762,7 @@
 	import { getCachedPets, fetchPets } from '@/stores/session.js'
 	import pieChart from '@/components/pieChart/pieChart.vue'
 	import GlassNavbar from '@/components/GlassNavbar/GlassNavbar.vue'
+	import AiBreedReport from '@/components/AiBreedReport/AiBreedReport.vue'
 	import i18n from '@/locale/mixin.js'
 	import {
 		formatTimestamp
@@ -828,7 +771,8 @@
 		mixins: [i18n],
 		components: {
 			GlassNavbar,
-			pieChart
+			pieChart,
+			AiBreedReport
 		},
 		data() {
 			return {

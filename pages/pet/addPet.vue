@@ -39,18 +39,17 @@
 		/>
 
 		<AppInput :label="t('生日')" @click="openBirthdayPicker">
-			<DatePicker
-				ref="birthdayPicker"
-				hide-trigger
-				v-model="date"
-				:end="today"
-				:title="t('生日')"
-			>
-				<view class="app-input__display" :class="{ 'is-placeholder': !date }">
-					{{ date || t('请选择生日') }}
-				</view>
-			</DatePicker>
+			<view class="app-input__display" :class="{ 'is-placeholder': !date }">
+				{{ date || t('请选择生日') }}
+			</view>
 		</AppInput>
+		<DatePicker
+			ref="birthdayPicker"
+			hide-trigger
+			v-model="date"
+			:end="today"
+			:title="t('生日')"
+		/>
 
 		<AppInput v-model="weight" :label="t('体重（kg）')" type="digit" :placeholder="t('请输入体重')" />
 

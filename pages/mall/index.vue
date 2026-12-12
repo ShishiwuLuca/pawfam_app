@@ -7,7 +7,9 @@
 					<input :placeholder="t('搜索商品')" v-model="keyword" confirm-type="search" @confirm="getlist" />
 					<text @click="getlist">{{ t('搜索') }}</text>
 				</view>
-				<!-- <image class="cart" src="/static/icon/cart.png" mode="aspectFit" @click="gocart"></image> -->
+				<view class="cart" @click="gocart">
+					<uni-icons type="cart" size="24" color="#1A2B3A"></uni-icons>
+				</view>
 			</view>
 			<view class="screen">
 				<view class="screen__item" @click="toggleSort">
@@ -70,6 +72,7 @@
 				</view>
 			</view>
 		</uni-popup>
+		<GuestAuthSheet ref="guestAuth" />
 		<AppLoading />
 	</view>
 </template>
@@ -78,9 +81,10 @@
 	import { getShopList, getCateList, getShopUser } from '@/services/utils/request.js'
 	import AppLoading from '@/components/AppLoading/AppLoading.vue'
 	import i18n from '@/locale/mixin.js'
+	import GuestAuthSheet from '@/components/GuestAuthSheet/GuestAuthSheet.vue'
 
 	export default {
-		components: { AppLoading },
+		components: { AppLoading, GuestAuthSheet },
 		mixins: [i18n],
 		data() {
 			return {
@@ -119,13 +123,11 @@
 				uni.navigateBack()
 			},
 			gocart() {
-				// 购物车功能暂关闭
-				// if (!uni.getStorageSync('PawFamToken')) {
-				// 	uni.navigateTo({ url: '/pages/login/login' })
-				// 	return
-				// }
-				// uni.navigateTo({ url: '/pages/mall/cart' })
-				uni.showToast({ icon: 'none', title: this.t('购物车即将开放') })
+				if (!uni.getStorageSync('PawFamToken')) {
+					this.$refs.guestAuth && this.$refs.guestAuth.open({ redirect: '/pages/mall/cart' })
+					return
+				}
+				uni.navigateTo({ url: '/pages/mall/cart' })
 			},
 			toggleSort() {
 				this.sort = !this.sort
@@ -276,6 +278,9 @@
 		width: 48rpx;
 		height: 48rpx;
 		flex-shrink: 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
 	}
 
 	.screen {

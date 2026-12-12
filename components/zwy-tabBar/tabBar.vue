@@ -49,7 +49,7 @@
 <script>
 	import AppLoading from '@/components/AppLoading/AppLoading.vue'
 	import i18n from '@/locale/mixin.js'
-	import { orderList, userSitterOrderList, sitterOrderList } from '@/services/utils/request.js'
+	import { orderList, userSitterOrderList, sitterOrderList, sitterHallList } from '@/services/utils/request.js'
 
 	const BADGE_KEY = 'pawfamTabBadge'
 	let memoryBadge = null
@@ -82,14 +82,20 @@
 			const list = res && res.code === 200 && Array.isArray(res.data) ? res.data : []
 			return list.length
 		}).catch(() => 0)
+		const hall = sitterHallList({ page: 1, size: 1 }).then((res) => {
+			return res && res.code === 200 && res.data ? Number(res.data.count) || 0 : 0
+		}).catch(() => 0)
 		badgeRequest = Promise.all([
 			mall,
 			countOf(userSitterOrderList, 1),
+			countOf(userSitterOrderList, 7),
+			countOf(userSitterOrderList, 8),
 			countOf(userSitterOrderList, 6),
-			countOf(sitterOrderList, 0),
-			countOf(sitterOrderList, 2)
-		]).then(([order, unpaid, confirm, waiting, paid]) => {
-			return writeBadge(order + unpaid + confirm + waiting + paid)
+			countOf(sitterOrderList, 7),
+			countOf(sitterOrderList, 2),
+			hall
+		]).then(([order, unpaid, waiting, declined, confirm, incoming, paid, hallCount]) => {
+			return writeBadge(order + unpaid + waiting + declined + confirm + incoming + paid + hallCount)
 		}).finally(() => {
 			badgeRequest = null
 		})

@@ -173,7 +173,7 @@
 			<view class="section-block">
 				<view class="section-title">{{ t('服务') }}</view>
 				<view class="service-row">
-					<view class="service-item" @click="navigator('/pages/mall/index')">
+					<view class="service-item" @click="navigator('/pages/mall/index', 'Mall')">
 						<view class="service-item__circle">
 							<image class="service-item__icon" src="../../static/index-news-icon/shop.svg" mode="aspectFit"></image>
 						</view>
@@ -185,19 +185,19 @@
 						</view>
 						<view class="service-item__name">兽医</view>
 					</view> -->
-					<view class="service-item" @click="openSitter('walking')">
+					<view class="service-item" @click="openCare('walking')">
 						<view class="service-item__circle">
 							<image class="service-item__icon" src="../../static/index-news-icon/walking.svg" mode="aspectFit"></image>
 						</view>
 						<view class="service-item__name">{{ t('遛狗') }}</view>
 					</view>
-					<view class="service-item" @click="openSitter('boarding')">
+					<view class="service-item" @click="openCare('boarding')">
 						<view class="service-item__circle">
 							<image class="service-item__icon" src="../../static/index-news-icon/boarding.svg" mode="aspectFit"></image>
 						</view>
 						<view class="service-item__name">{{ t('寄宿') }}</view>
 					</view>
-					<view class="service-item" @click="navigator(1)">
+					<view class="service-item" @click="openCare('grooming')">
 						<view class="service-item__circle">
 							<image class="service-item__icon" src="../../static/index-news-icon/grooming.svg" mode="aspectFit"></image>
 						</view>
@@ -241,6 +241,7 @@
 				</view>
 			</view>
 		</uni-popup>
+		<GuestAuthSheet ref="guestAuth" />
 		<tabBar currentPage="index"></tabBar>
 	</view>
 </template>
@@ -254,10 +255,12 @@
 	import tabBar from '@/components/zwy-tabBar/tabBar.vue';
 	import petCard from '@/components/petCard/petCard.vue'
 	import i18n from '@/locale/mixin.js'
+	import GuestAuthSheet from '@/components/GuestAuthSheet/GuestAuthSheet.vue'
 	export default {
 		components: {
 			tabBar,
 			petCard,
+			GuestAuthSheet,
 		},
 		mixins: [i18n],
 		data() {
@@ -452,12 +455,9 @@
 					this.$refs.bandpop.close()
 				})
 			},
-			openSitter(type) {
-				const kind = type === 'boarding' ? 'boarding' : 'walking'
-				const url = '/pages/doctor/sitter?type=' + kind
-				uni.navigateTo({
-					url:url
-				})
+			openCare(type) {
+				const kind = type === 'boarding' || type === 'grooming' ? type : 'walking'
+				this.openPage('/pages/doctor/demand?type=' + kind)
 			},
 			/** 统一安全跳转：防连点；失败不连打 navigateTo/redirectTo，避免 iOS 导航锁死 */
 			openPage(url, opt = {}) {
@@ -492,15 +492,9 @@
 					})
 					return
 				}
-				if (type == 'Ai') {
+				if (type == 'Ai' || type == 'Mall') {
 					if (!uni.getStorageSync('PawFamToken')) {
-						uni.showToast({
-							icon: 'none',
-							title: this.t('请先登录')
-						})
-						setTimeout(() => {
-							this.openPage('/pages/login/login', { needLogin: false })
-						}, 800)
+						this.$refs.guestAuth && this.$refs.guestAuth.open({ redirect: url })
 						return
 					}
 					this.openPage(url)
